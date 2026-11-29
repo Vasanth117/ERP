@@ -11,10 +11,25 @@ if (process.env.VERCEL === "1") {
   }
 }
 
+const apiPrefixPath =
+  apiPrefix?.startsWith("/") ? apiPrefix : apiPrefix ? `/${apiPrefix}` : "/api/v1";
+
 const nextConfig: NextConfig = {
   env: {
     ...(apiUrl ? { NEXT_PUBLIC_API_URL: apiUrl } : {}),
     ...(apiPrefix ? { NEXT_PUBLIC_API_PREFIX: apiPrefix } : {}),
+  },
+  async rewrites() {
+    if (!apiUrl || apiUrl.includes("localhost") || apiUrl.includes("127.0.0.1")) {
+      return [];
+    }
+    const base = apiUrl.replace(/\/$/, "");
+    return [
+      {
+        source: `${apiPrefixPath}/:path*`,
+        destination: `${base}${apiPrefixPath}/:path*`,
+      },
+    ];
   },
 };
 
