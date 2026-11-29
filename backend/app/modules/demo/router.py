@@ -59,6 +59,16 @@ async def demo_college_status_route(
     if tenant is None:
         return success_response({"seeded": False, "tenant_code": DEMO_TENANT_CODE}, request_id=get_request_id())
     students = await StudentProfile.find(Eq(StudentProfile.tenant_id, tenant.id)).count()
+    from app.modules.college_admin.models import InstitutionSettings
+    from app.modules.demo.models import DemoGenerationRun
+
+    settings = await InstitutionSettings.find_one(Eq(InstitutionSettings.tenant_id, tenant.id))
+    stored = (settings.settings or {}).get("demo_generation") if settings else None
+    latest = None
+    try:
+        latest = await DemoGenerationRun.find(Eq(DemoGenerationRun.tenant_id, tenant.id)).sort("-started_at").first_or_none()
+    except Exception:
+        latest = None
     return success_response(
         {
             "seeded": students > 0,
@@ -66,6 +76,9 @@ async def demo_college_status_route(
             "tenant_id": str(tenant.id),
             "is_demo": tenant.is_demo,
             "student_profiles": students,
+            "generator_version": (stored or {}).get("generator_version") or (latest.generator_version if latest else None),
+            "dataset_status": (stored or {}).get("status") or (latest.status if latest else None),
+            "record_counts": (stored or {}).get("record_counts") or (latest.record_counts if latest else {}),
         },
         request_id=get_request_id(),
     )

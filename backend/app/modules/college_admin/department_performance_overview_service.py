@@ -115,10 +115,7 @@ async def get_department_performance_overview(
     ay_label = academic_year_label or year
     sem_label = semester_label or semester
 
-    departments = await InstitutionDepartment.find(
-        Eq(InstitutionDepartment.tenant_id, tenant_id),
-        Eq(InstitutionDepartment.status, DepartmentStatus.ACTIVE),
-    ).to_list()
+    departments = await _reader.active_departments_for_dashboard(tenant_id)
     if campus_oid is not None:
         departments = [d for d in departments if campus_oid in d.campus_ids or not d.campus_ids]
 

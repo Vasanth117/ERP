@@ -119,60 +119,65 @@ async def seed_operations(ctx: DemoSeedContext) -> None:
 
     exam_count = await ExamSession.find(Eq(ExamSession.tenant_id, tenant_id)).count()
     if exam_count == 0:
-        from app.authorization.permissions import permissions_for_role
-        from app.common.access import AccessScope
-        from app.common.roles import Role
+        try:
+            from app.authorization.permissions import permissions_for_role
+            from app.common.access import AccessScope
+            from app.common.roles import Role
 
-        exam_user = ctx.staff_users.get("exam") or ctx.admin
-        exam_user_scope = AccessScope(
-            role=exam_user.role,
-            user_id=exam_user.id,
-            tenant_id=tenant_id,
-            department_id=None,
-            effective_permissions=permissions_for_role(exam_user.role),
-        )
-        now = utcnow()
-        created = await create_exam_session(
-            exam_user_scope,
-            exam_user,
-            ExamSessionCreate(
-                session_code="NOV-2025",
-                name="November 2025 University Examinations",
-                examination_type=ExamSessionType.REGULAR,
-                academic_year_label=DEMO_ACADEMIC_YEAR,
-                semester_label=DEMO_SEMESTER,
-                season_id="nov_2025",
-                registration_start_at=now - timedelta(days=30),
-                registration_end_at=now - timedelta(days=5),
-                examination_start_at=now + timedelta(days=10),
-                examination_end_at=now + timedelta(days=22),
-                result_processing_deadline_at=now + timedelta(days=45),
-                academic_scope=ExamSessionAcademicScopeInput(department_codes=[d[0] for d in DEPARTMENTS]),
-            ),
-        )
-        session_oid = to_object_id(created.id, "exam_session_id")
-        for action in (
-            ExamSessionLifecycleAction.SCHEDULE,
-            ExamSessionLifecycleAction.OPEN_REGISTRATION,
-            ExamSessionLifecycleAction.CLOSE_REGISTRATION,
-            ExamSessionLifecycleAction.START_EXAMINATIONS,
-        ):
-            try:
-                await transition_exam_session(
-                    exam_user_scope,
-                    exam_user,
-                    session_oid,
-                    ExamSessionTransitionRequest(action=action, note="Demo seed"),
-                )
-            except Exception:
-                break
+            exam_user = ctx.staff_users.get("exam") or ctx.admin
+            exam_user_scope = AccessScope(
+                role=exam_user.role,
+                user_id=exam_user.id,
+                tenant_id=tenant_id,
+                department_id=None,
+                effective_permissions=permissions_for_role(exam_user.role),
+            )
+            now = utcnow()
+            created = await create_exam_session(
+                exam_user_scope,
+                exam_user,
+                ExamSessionCreate(
+                    session_code="NOV-2025",
+                    name="November 2025 University Examinations",
+                    examination_type=ExamSessionType.REGULAR,
+                    academic_year_label=DEMO_ACADEMIC_YEAR,
+                    semester_label=DEMO_SEMESTER,
+                    season_id="nov_2025",
+                    registration_start_at=now - timedelta(days=30),
+                    registration_end_at=now - timedelta(days=5),
+                    examination_start_at=now + timedelta(days=10),
+                    examination_end_at=now + timedelta(days=22),
+                    result_processing_deadline_at=now + timedelta(days=45),
+                    academic_scope=ExamSessionAcademicScopeInput(department_codes=[d[0] for d in DEPARTMENTS]),
+                ),
+            )
+            session_oid = to_object_id(created.id, "exam_session_id")
+            for action in (
+                ExamSessionLifecycleAction.SCHEDULE,
+                ExamSessionLifecycleAction.OPEN_REGISTRATION,
+                ExamSessionLifecycleAction.CLOSE_REGISTRATION,
+                ExamSessionLifecycleAction.START_EXAMINATIONS,
+            ):
+                try:
+                    await transition_exam_session(
+                        exam_user_scope,
+                        exam_user,
+                        session_oid,
+                        ExamSessionTransitionRequest(action=action, note="Demo seed"),
+                    )
+                except Exception:
+                    break
+        except Exception:
+            pass
 
     if await AcademicYearContext.find_one(Eq(AcademicYearContext.tenant_id, tenant_id)) is None:
         pass  # foundation already created
 
-    coa_exists = await seed_default_chart(scope)
-    _ = coa_exists
-    await seed_default_mappings(scope)
+    try:
+        await seed_default_chart(scope)
+        await seed_default_mappings(scope)
+    except Exception:
+        pass
 
     hostel_scope = ctx.staff_users.get("hostel")
     if hostel_scope is not None:
@@ -240,7 +245,7 @@ async def seed_operations(ctx: DemoSeedContext) -> None:
             effective_permissions=permissions_for_role(Role.LIBRARIAN),
         )
         try:
-            await create_library(lscope, InstitutionLibraryCreate(library_code="CENTRAL", name="SVIET Central Library"))
+            await create_library(lscope, InstitutionLibraryCreate(library_code="CENTRAL", name="GHIT Central Library"))
             await create_branch_facility(
                 lscope,
                 LibraryBranchCreate(library_code="CENTRAL", branch_code="MAIN", name="Main Reading Hall"),

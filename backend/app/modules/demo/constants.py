@@ -32,6 +32,11 @@ DEPARTMENTS = (
     ("MBA", "Management Studies", "MBA-GEN", "MBA General Management"),
     ("MCA", "Master of Computer Applications", "MCA-GEN", "MCA"),
     ("RND", "Research and Development", "PHD-RND", "Ph.D Interdisciplinary"),
+    ("ISE", "Information Science and Engineering", "BTECH-ISE", "B.Tech Information Science"),
+    ("AERO", "Aeronautical Engineering", "BTECH-AERO", "B.Tech Aeronautical"),
+    ("BTEC", "Biotechnology", "BTECH-BTEC", "B.Tech Biotechnology"),
+    ("CHEME", "Chemical Engineering", "BTECH-CHEM", "B.Tech Chemical"),
+    ("PEDU", "Physical Education", "BPED-GEN", "B.P.Ed Physical Education"),
 )
 
 # (code, name, is_main, city)
@@ -39,12 +44,90 @@ CAMPUSES = (
     ("MAIN", "Main Campus — Coimbatore", True, "Coimbatore"),
     ("ENG", "Engineering Campus", False, "Coimbatore"),
     ("RNDC", "Research and Innovation Campus", False, "Coimbatore"),
+    ("CITY", "City Academic Campus", False, "Coimbatore"),
+    ("HOST", "Residential Campus — Peelamedu", False, "Coimbatore"),
 )
 
 # Legacy defaults kept for API query defaults (superseded by scale profiles)
 DEFAULT_STUDENT_COUNT = 12_000
 DEFAULT_FACULTY_COUNT = 650
-DEFAULT_NON_FACULTY_EMPLOYEE_COUNT = 400
+DEFAULT_NON_FACULTY_EMPLOYEE_COUNT = 550
+
+STREETS = (
+    "Avinashi Road",
+    "Race Course",
+    "DB Road",
+    "Trichy Road",
+    "Sathy Road",
+    "Mettupalayam Road",
+    "Peelamedu Cross",
+    "Hope College",
+    "Lakshmi Mills Junction",
+    "Sungam Bypass",
+)
+
+TN_CITIES = (
+    "Coimbatore",
+    "Tiruppur",
+    "Erode",
+    "Salem",
+    "Madurai",
+    "Tiruchirappalli",
+    "Pollachi",
+    "Udumalaipettai",
+)
+
+BOOK_TITLE_STEMS = (
+    "Fundamentals of",
+    "Advanced",
+    "Introduction to",
+    "Principles of",
+    "Handbook of",
+    "Applied",
+    "Modern",
+    "Essentials of",
+)
+BOOK_SUBJECTS = (
+    "Data Structures",
+    "Operating Systems",
+    "Digital Signal Processing",
+    "Thermodynamics",
+    "Structural Analysis",
+    "Machine Learning",
+    "Control Systems",
+    "Organic Chemistry",
+    "Linear Algebra",
+    "Technical Communication",
+    "Database Systems",
+    "Power Electronics",
+    "Fluid Mechanics",
+    "Cyber Law",
+    "Robot Kinematics",
+)
+BOOK_AUTHORS = (
+    "R. Krishnan",
+    "Meera Subramanian",
+    "A. Patel",
+    "S. Iyer",
+    "N. Venkatesh",
+    "L. Sharma",
+    "K. Banerjee",
+    "P. Natarajan",
+)
+BOOK_PUBLISHERS = (
+    "Horizon Academic Press (demo)",
+    "Deccan Technical Books (demo)",
+    "Nilgiri University Press (demo)",
+    "Southern Engineering Texts (demo)",
+)
+COURSE_STEMS = (
+    "Fundamentals",
+    "Laboratory",
+    "Design Studio",
+    "Workshop",
+    "Seminar",
+    "Elective",
+)
 
 ROLE_ACCOUNTS = (
     ("college_admin", f"admin@{DEMO_EMAIL_DOMAIN}", "Dr. Anitha Menon", "college_admin"),

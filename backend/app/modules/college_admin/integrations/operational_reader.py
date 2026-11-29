@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -43,8 +44,18 @@ from app.modules.students.enums import StudentAcademicRequestStatus
 from app.modules.students.student_portal_enums import StudentDocumentRequestStatus, StudentServiceRequestStatus
 from app.modules.students.models import StudentAcademicRequest, StudentActivityLog, StudentProfile
 from app.modules.students.student_portal_models import StudentProfileCorrectionRequest, StudentServiceRequest
+from app.modules.college_admin.identity_models import DepartmentStatus, InstitutionDepartment
 from app.modules.tenants.models import Department
 from app.modules.academics.models import ExaminationSchedule, PendingAttendanceSubmission
+
+
+@dataclass
+class DashboardDepartment:
+    id: PydanticObjectId
+    department_code: str
+    name: str
+    head_user_id: PydanticObjectId | None = None
+    campus_ids: list[PydanticObjectId] = field(default_factory=list)
 
 
 def _date_window(anchor: date, range_key: DashboardDateRange) -> tuple[datetime, datetime]:
@@ -65,6 +76,35 @@ def _date_window(anchor: date, range_key: DashboardDateRange) -> tuple[datetime,
 
 
 class OperationalDataReader:
+    async def active_departments_for_dashboard(self, tenant_id: PydanticObjectId) -> list[DashboardDepartment]:
+        """Prefer institution departments; fall back to legacy tenant departments for demo tenants."""
+        inst = await InstitutionDepartment.find(
+            Eq(InstitutionDepartment.tenant_id, tenant_id),
+            Eq(InstitutionDepartment.status, DepartmentStatus.ACTIVE),
+        ).to_list()
+        if inst:
+            return [
+                DashboardDepartment(
+                    id=d.id,
+                    department_code=d.department_code,
+                    name=d.name,
+                    head_user_id=d.head_user_id,
+                    campus_ids=list(d.campus_ids or []),
+                )
+                for d in inst
+            ]
+        legacy = await Department.find(Eq(Department.tenant_id, tenant_id), Eq(Department.is_active, True)).to_list()
+        return [
+            DashboardDepartment(
+                id=d.id,
+                department_code=d.code or "DEPT",
+                name=d.name,
+                head_user_id=None,
+                campus_ids=[],
+            )
+            for d in legacy
+        ]
+
     async def current_academic_term(self, tenant_id: PydanticObjectId) -> tuple[str | None, str | None]:
         ctx = await AcademicYearContext.find_one(
             Eq(AcademicYearContext.tenant_id, tenant_id),
