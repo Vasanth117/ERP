@@ -25,6 +25,10 @@ __pycache__/
 .vscode/
 celerybeat-schedule
 celerybeat-schedule.*
+.vercel
+.env
+.env.local
+.env.*.local
 
 # Graphify knowledge graph (regenerate locally, e.g. graphify extract . --code-only)
 graphify-out/

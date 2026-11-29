@@ -38,22 +38,56 @@ type Props = {
   title: string;
 };
 
+const MODULES_WITH_SECTION_CHROME = new Set([
+  "users",
+  "organization",
+  "academics",
+  "students",
+  "faculty",
+  "attendance",
+  "examinations",
+  "finance",
+  "hr",
+  "library",
+  "hostel",
+  "communication",
+  "lms",
+  "reports",
+]);
+
 export function CollegeAdminFigmaScreen({
   moduleKey,
   slug,
   figmaNodeId,
   title,
 }: Props) {
+  const usesSectionChrome = MODULES_WITH_SECTION_CHROME.has(moduleKey);
+  const financeOwnHeader = new Set([
+    "finance-dashboard",
+    "fee-structure-management",
+    "student-fee-management",
+    "fee-demand-invoice-management",
+    "online-payment-monitoring",
+    "offline-payment-collection",
+    "payment-transactions",
+    "receipt-management",
+    "outstanding-dues-management",
+    "scholarship-management",
+    "fee-concession-waiver-management",
+    "refund-management",
+    "payment-reconciliation",
+    "financial-reports",
+    "finance-settings",
+  ]);
+  const showPageHeading =
+    !usesSectionChrome || (moduleKey === "finance" && !financeOwnHeader.has(slug));
+
   return (
     <div data-figma-frame={figmaNodeId}>
-      {moduleKey !== "users" &&
-      moduleKey !== "organization" &&
-      moduleKey !== "academics" ? (
+      {showPageHeading ? (
         <PageHeading title={title} figmaFrame={figmaNodeId} />
       ) : null}
-      {moduleKey !== "users" &&
-      moduleKey !== "organization" &&
-      moduleKey !== "academics" ? (
+      {!usesSectionChrome ? (
         <ModuleScreenTabs moduleKey={moduleKey} />
       ) : null}
       <ScreenBody

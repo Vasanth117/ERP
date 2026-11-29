@@ -1,9 +1,10 @@
 "use client";
+import { CollegeAdminModulePageHeading } from "@/features/college-admin/components/layout/college-admin-module-page-heading";
+import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { PlusIcon } from "@/components/icons/erp/generated/plus";
 import { SearchIcon } from "@/components/icons/erp/generated/search";
 import { Input } from "@/components/ui/input";
 import { CollegeAdminDownload } from "@/features/college-admin/components/layout/college-admin-erp-icons";
@@ -60,17 +61,6 @@ function StatusPill({ label, tone }: { label: string; tone: string }) {
   );
 }
 
-function formatSnapshot(iso: string) {
-  try {
-    return new Intl.DateTimeFormat("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Kolkata",
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 export function AllDepartmentsListDashboard() {
   const [page, setPage] = useState(1);
@@ -112,17 +102,7 @@ export function AllDepartmentsListDashboard() {
 
   return (
     <div className="space-y-5" data-figma-frame="69:132841">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#111827]">
-            {data?.page_title ?? "All Departments"}
-          </h2>
-          <p className="mt-1 text-[14px] text-[#6b7280]">
-            {data?.page_subtitle ?? "Every academic and administrative department in the college"}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <button
+      <CollegeAdminModulePageHeading title={data?.page_title ?? "All Departments"} subtitle={data?.page_subtitle ?? "Every academic and administrative department in the college"} actions={<><button
             type="button"
             onClick={handleExport}
             disabled={!data}
@@ -135,11 +115,8 @@ export function AllDepartmentsListDashboard() {
             href={data?.create_department_href ?? "/college-admin/organization/create-department"}
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#245dd8] px-4 text-xs font-medium text-white hover:bg-[#1f4fb8]"
           >
-            <PlusIcon className="size-3.5" aria-hidden />
-            {data?.create_department_label ?? "Create department"}
-          </Link>
-        </div>
-      </div>
+            <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={data?.create_department_label ?? "Create department" } />
+          </Link></>} />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative max-w-xl flex-1">
@@ -274,12 +251,6 @@ export function AllDepartmentsListDashboard() {
               </div>
             </section>
 
-            <footer className="flex flex-col gap-2 border-t border-[#e8ecf2] pt-4 text-[11px] text-[#9ca3af] sm:flex-row sm:items-center sm:justify-between">
-              <p>{data.footer_disclaimer}</p>
-              <p className="tabular-nums">
-                {data.footer_snapshot_label} · {formatSnapshot(data.generated_at)}
-              </p>
-            </footer>
           </>
         ) : null}
       </QueryState>

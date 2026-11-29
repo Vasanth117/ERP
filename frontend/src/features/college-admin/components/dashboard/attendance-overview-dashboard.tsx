@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { CollegeAdminDashboardPanel as Panel } from "@/features/college-admin/components/ui/dashboard-panel-ui";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCollegeAdminQuery as useQuery } from "@/features/college-admin/hooks/use-college-admin-query";
 
 import { FilterIcon } from "@/components/icons/erp/generated/filter";
 import { MailIcon } from "@/components/icons/erp/generated/mail";
@@ -44,31 +45,6 @@ function StatusPill({ statusKey, label }: { statusKey: string; label: string }) 
   );
 }
 
-function Panel({
-  title,
-  children,
-  actionHref,
-  actionLabel,
-}: {
-  title: string;
-  children: ReactNode;
-  actionHref?: string;
-  actionLabel?: string;
-}) {
-  return (
-    <section className="rounded-xl border border-[#e8ecf2] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-[14px] font-semibold text-[#111827]">{title}</h3>
-        {actionHref && actionLabel ? (
-          <Link href={actionHref} className="text-[12px] font-medium text-[#245dd8] hover:underline">
-            {actionLabel}
-          </Link>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function DailyAttendanceChart({ points }: { points: { label: string; rate: number | null }[] }) {
   if (!points.length) {
@@ -258,7 +234,7 @@ export function AttendanceOverviewDashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/college-admin/attendance-administration/shortages"
+            href="/college-admin/attendance/attendance-shortage-report"
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-3 text-xs font-medium text-[#374151] hover:bg-[#f9fafb]"
           >
             <MailIcon className="size-3.5" />
@@ -350,14 +326,14 @@ export function AttendanceOverviewDashboard() {
               <div className="space-y-4 xl:col-span-2">
                 <Panel
                   title="Daily student attendance"
-                  actionHref="/college-admin/attendance-administration"
+                  actionHref="/college-admin/attendance/attendance-dashboard"
                   actionLabel="Attendance administration →"
                 >
                   <DailyAttendanceChart points={chartPoints} />
                 </Panel>
                 <Panel
                   title="Department-wise attendance"
-                  actionHref="/college-admin/attendance-administration/summaries/departments"
+                  actionHref="/college-admin/attendance/department-wise-attendance"
                   actionLabel="View all departments →"
                 >
                   {data.department_rows.length ? (
@@ -407,7 +383,7 @@ export function AttendanceOverviewDashboard() {
                 <Panel title="Attendance by year">
                   <YearAttendanceBars items={yearBars} />
                 </Panel>
-                <Panel title="Correction requests" actionHref="/college-admin/attendance-administration/corrections" actionLabel="View all →">
+                <Panel title="Correction requests" actionHref="/college-admin/attendance/attendance-correction-requests" actionLabel="View all →">
                   <ul className="divide-y divide-[#f1f5f9]">
                     {data.correction_requests.map((item) => (
                       <li key={item.bucket_key} className="flex items-center justify-between gap-2 py-3 first:pt-0">
@@ -417,7 +393,7 @@ export function AttendanceOverviewDashboard() {
                     ))}
                   </ul>
                 </Panel>
-                <Panel title="Shortage alerts" actionHref="/college-admin/attendance-administration/shortages" actionLabel="View shortage report →">
+                <Panel title="Shortage alerts" actionHref="/college-admin/attendance/attendance-shortage-report" actionLabel="View shortage report →">
                   <ul className="divide-y divide-[#f1f5f9]">
                     {data.shortage_alerts.map((item) => (
                       <li key={item.alert_key} className="flex items-center justify-between gap-2 py-3 first:pt-0">
@@ -430,9 +406,6 @@ export function AttendanceOverviewDashboard() {
               </div>
             </div>
 
-            <footer className="flex flex-wrap justify-between gap-2 border-t border-[#e8ecf2] pt-4 text-[11px] text-[#9ca3af]">
-              <span>Live institutional data · Student and faculty attendance · All times IST</span>
-            </footer>
           </>
         ) : null}
       </QueryState>

@@ -91,6 +91,7 @@ def document_models() -> list[type]:
         InstitutionBranding,
         InstitutionBrandingAsset,
         InstitutionCampus,
+        InstitutionCampusCreationDraft,
     )
     from app.modules.college_admin.campus_ext_models import (
         InstitutionCampusBuilding,
@@ -131,22 +132,30 @@ def document_models() -> list[type]:
         AcademicConfigurationVersion,
         AcademicProgramme,
         AcademicRegulation,
+        AcademicRegulationCatalog,
         AcademicTerm,
         AcademicYear,
+        AcademicYearWizardDraft,
     )
     from app.modules.college_admin.student_admin_models import (
         StudentAdmission,
+        StudentNewRegistrationDraft,
         StudentGuardianRelationship,
         StudentPromotionRecord,
+        StudentIdCard,
         StudentRecord,
+        StudentStatusChangeRequest,
         StudentStatusHistory,
         StudentTransfer,
+        StudentWithdrawalRequest,
     )
     from app.modules.college_admin.faculty_admin_models import (
         EmployeeRecord,
+        EmployeeStatusChangeRequest,
         FacultyDepartmentAssignment,
         FacultyDocumentReference,
         FacultyEmploymentHistory,
+        FacultyNewHireDraft,
         FacultyRecord,
         FacultyTeachingAssignment,
         FacultyWorkloadRecord,
@@ -154,7 +163,11 @@ def document_models() -> list[type]:
     from app.modules.college_admin.attendance_admin_models import (
         AttendanceComplianceSnapshot,
         AttendanceCorrectionApproval,
+        AttendanceInstitutionalPolicyRow,
+        AttendanceReportDefinition,
+        AttendanceReportExecution,
         AttendanceSubmissionMonitoring,
+        InstitutionAttendanceMarkingConfig,
         InstitutionAttendancePolicy,
     )
     from app.modules.college_admin.examination_admin_models import (
@@ -388,6 +401,7 @@ def document_models() -> list[type]:
         LmsContentCategory,
         LmsCourseMapping,
         LmsPublishingPolicy,
+        LmsScheduledReport,
     )
     from app.modules.college_admin.reports_admin_models import (
         InstitutionAnalyticsSnapshot,
@@ -396,6 +410,7 @@ def document_models() -> list[type]:
         InstitutionReportExport,
         InstitutionReportFilter,
         InstitutionReportJob,
+        InstitutionReportsAcademicDefinition,
     )
     from app.modules.college_admin.workflow_admin_models import (
         InstitutionApprovalHistory,
@@ -688,6 +703,7 @@ def document_models() -> list[type]:
         ExamActivityLog,
         ExamSession,
         ExamSessionAcademicScope,
+        ExamSessionRegistrationRules,
         ExamSessionStatusHistory,
     )
     from app.modules.examinations.exam_cell_assessment_models import (
@@ -1180,6 +1196,7 @@ def document_models() -> list[type]:
         DepartmentProjectReview,
     )
     from app.modules.messaging.outbox_models import DomainOutboxEvent
+    from app.modules.demo.models import DemoGenerationRun
 
     return [
         User,
@@ -1202,6 +1219,7 @@ def document_models() -> list[type]:
         TenantFeatureFlags,
         InstitutionProfile,
         InstitutionCampus,
+        InstitutionCampusCreationDraft,
         InstitutionCampusBuilding,
         InstitutionCampusEmergencyContact,
         InstitutionCampusFacilityShowcase,
@@ -1272,28 +1290,40 @@ def document_models() -> list[type]:
         DepartmentProjectReview,
         DomainOutboxEvent,
         AcademicYear,
+        AcademicYearWizardDraft,
         AcademicTerm,
         AcademicCalendar,
         AcademicProgramme,
         AcademicRegulation,
+        AcademicRegulationCatalog,
         AcademicConfigurationVersion,
         StudentAdmission,
+        StudentNewRegistrationDraft,
+        StudentIdCard,
         StudentRecord,
+        StudentStatusChangeRequest,
         StudentStatusHistory,
         StudentTransfer,
+        StudentWithdrawalRequest,
         StudentPromotionRecord,
         StudentGuardianRelationship,
         EmployeeRecord,
+        EmployeeStatusChangeRequest,
         FacultyRecord,
         FacultyEmploymentHistory,
         FacultyDepartmentAssignment,
         FacultyTeachingAssignment,
         FacultyWorkloadRecord,
         FacultyDocumentReference,
+        FacultyNewHireDraft,
+        InstitutionAttendanceMarkingConfig,
+        AttendanceInstitutionalPolicyRow,
         InstitutionAttendancePolicy,
         AttendanceSubmissionMonitoring,
         AttendanceCorrectionApproval,
         AttendanceComplianceSnapshot,
+        AttendanceReportDefinition,
+        AttendanceReportExecution,
         ExaminationConfiguration,
         ExaminationSessionRecord,
         InstitutionExaminationSchedule,
@@ -1349,12 +1379,14 @@ def document_models() -> list[type]:
         LmsContentCategory,
         LmsPublishingPolicy,
         LmsConfigurationHistory,
+        LmsScheduledReport,
         InstitutionReportDefinition,
         InstitutionReportFilter,
         InstitutionReportJob,
         InstitutionReportExport,
         InstitutionAnalyticsSnapshot,
         InstitutionReportAccessLog,
+        InstitutionReportsAcademicDefinition,
         InstitutionWorkflowDefinition,
         InstitutionWorkflowStage,
         InstitutionWorkflowInstance,
@@ -1741,6 +1773,7 @@ def document_models() -> list[type]:
         ExaminationReviewFeePayment,
         ExamSession,
         ExamSessionAcademicScope,
+        ExamSessionRegistrationRules,
         ExamSessionStatusHistory,
         ExamActivityLog,
         ExamAssessmentConfig,
@@ -2114,12 +2147,17 @@ def document_models() -> list[type]:
         StudentProfileCorrectionRequest,
         StudentReportExport,
         StudentReportDownloadLog,
+        DemoGenerationRun,
     ]
 
 
-# Index definitions renamed in Beanie models; drop stale names before init_beanie (MongoDB code 85).
+# Stale index names or specs in Mongo (codes 85/86) block init_beanie on shared DBs (e.g. Atlas).
 _LEGACY_INDEX_DROPS: dict[str, tuple[str, ...]] = {
-    "hostel_allocations": ("unique_active_student_allocation",),
+    "hostel_allocations": (
+        "unique_active_student_allocation",
+        # Same name, older partialFilterExpression (e.g. only pending/active).
+        "unique_active_bed_allocation",
+    ),
 }
 
 
@@ -2141,6 +2179,16 @@ async def _drop_legacy_beanie_indexes(database) -> None:
                 raise
 
 
+def _redact_mongodb_url(url: str) -> str:
+    if "://" not in url:
+        return url
+    scheme, rest = url.split("://", 1)
+    if "@" in rest:
+        _, host_part = rest.rsplit("@", 1)
+        return f"{scheme}://<credentials>@{host_part}"
+    return url
+
+
 def _mongo_connection_hint(exc: BaseException) -> str | None:
     message = str(exc)
     if "replica set named" in message and "set named 'None'" in message:
@@ -2151,6 +2199,24 @@ def _mongo_connection_hint(exc: BaseException) -> str | None:
             "For transactions, configure replSet rs0 (see backend/.env.example)."
         )
     lowercase = message.lower()
+    settings = get_settings()
+    mongo_target = _redact_mongodb_url(settings.mongodb_url)
+    url_lower = settings.mongodb_url.lower()
+    uses_atlas = "mongodb.net" in url_lower or "mongodb+srv://" in url_lower
+    if uses_atlas and (
+        "timed out" in lowercase
+        or "networktimeout" in lowercase
+        or "no replica set members" in lowercase
+        or "replicasetnoprimary" in lowercase
+    ):
+        return (
+            f"Cannot reach MongoDB Atlas ({mongo_target}, database "
+            f"{settings.mongodb_db_name!r}). Outbound TCP to *.mongodb.net:27017 is "
+            "failing from this machine. In Atlas → Network Access, allow your current "
+            "IP (avoid 0.0.0.0/0 outside dev). Check VPN, firewall, and antivirus. "
+            "If mongod is already running locally, set "
+            "MONGODB_URL=mongodb://127.0.0.1:27017/erp in backend/.env."
+        )
     if (
         "actively refused" in lowercase
         or "errno: 111" in lowercase
@@ -2158,9 +2224,8 @@ def _mongo_connection_hint(exc: BaseException) -> str | None:
         or "serverselectiontimeouterror" in lowercase
         or "no servers found" in lowercase
     ):
-        settings = get_settings()
         return (
-            f"Cannot reach MongoDB at {settings.mongodb_url!r} "
+            f"Cannot reach MongoDB at {mongo_target!r} "
             f"(database {settings.mongodb_db_name!r}). "
             "Nothing is listening on the configured host/port, or mongod is stopped. "
             "From the repo root, start the stack with: "
@@ -2186,12 +2251,27 @@ async def connect_to_mongo() -> None:
             logger.error(hint)
         raise
     database = _client[settings.mongodb_db_name]
-    await _drop_legacy_beanie_indexes(database)
+    if settings.beanie_skip_indexes:
+        logger.warning(
+            "BEANIE_SKIP_INDEXES is enabled: skipping index/collection creation. "
+            "Atlas Free tier allows 500 collections; this ERP registers %s Beanie models. "
+            "Use a paid Atlas cluster (M10+) for production.",
+            len(document_models()),
+        )
+    else:
+        await _drop_legacy_beanie_indexes(database)
+    models = document_models()
     await init_beanie(
         database=database,
-        document_models=document_models(),
+        document_models=models,
+        skip_indexes=settings.beanie_skip_indexes,
     )
-    logger.info("Connected to MongoDB database %s", settings.mongodb_db_name)
+    logger.info(
+        "Connected to MongoDB database %s (%s document models, skip_indexes=%s)",
+        settings.mongodb_db_name,
+        len(models),
+        settings.beanie_skip_indexes,
+    )
 
 
 async def close_mongo() -> None:

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { normalizeLoginPayload } from "@/lib/auth/login-normalize";
-import { apiBaseUrl } from "@/lib/env";
+import { serverApiBaseUrl } from "@/lib/env";
 import {
   AUTH_REFRESH_COOKIE,
   AUTH_SESSION_COOKIE,
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${apiBaseUrl()}/auth/login`, {
+    upstream = await fetch(`${serverApiBaseUrl()}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -53,31 +53,52 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message:
-          "Cannot reach the API on port 8000. Start FastAPI from the backend folder (uvicorn app.main:app --host 0.0.0.0 --port 8000).",
+          "Cannot reach the API. Start FastAPI (uvicorn app.main:app --host 0.0.0.0 --port 8000) or check NEXT_PUBLIC_API_URL.",
         code: "API_UNAVAILABLE",
       },
       { status: 503 },
     );
   }
 
-  const envelope = (await upstream.json()) as ApiResponse<TokenPair>;
+  const raw = await upstream.text();
+  let envelope: ApiResponse<TokenPair> | null = null;
+  if (raw.trim()) {
+    try {
+      envelope = JSON.parse(raw) as ApiResponse<TokenPair>;
+    } catch {
+      return NextResponse.json(
+        {
+          message:
+            "Authentication service returned an invalid response. Please try again later.",
+        },
+        { status: 502 },
+      );
+    }
+  }
 
   if (!upstream.ok) {
     let message =
-      envelope.error?.message ??
+      envelope?.error?.message ??
       "Invalid credentials or tenant configuration";
     if (
       upstream.status === 401 &&
-      envelope.error?.code === "INVALID_CREDENTIALS"
+      envelope?.error?.code === "INVALID_CREDENTIALS"
     ) {
       message = "Invalid email or password.";
     }
     return NextResponse.json(
       {
         message,
-        code: envelope.error?.code,
+        code: envelope?.error?.code,
       },
       { status: upstream.status },
+    );
+  }
+
+  if (!envelope) {
+    return NextResponse.json(
+      { message: "Authentication service returned an empty response." },
+      { status: 502 },
     );
   }
 

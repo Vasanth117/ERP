@@ -2,6 +2,12 @@
   "plugins": {
     "mongodb": {
       "enabled": true
+    },
+    "render": {
+      "enabled": true
+    },
+    "vercel": {
+      "enabled": true
     }
   }
 }

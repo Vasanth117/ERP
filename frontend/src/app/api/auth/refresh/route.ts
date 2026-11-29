@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { apiBaseUrl } from "@/lib/env";
+import { serverApiBaseUrl } from "@/lib/env";
 import {
   AUTH_REFRESH_COOKIE,
   AUTH_SESSION_COOKIE,
@@ -29,13 +29,25 @@ export async function POST() {
     return NextResponse.json({ message: "No refresh session" }, { status: 401 });
   }
 
-  const upstream = await fetch(`${apiBaseUrl()}/auth/refresh`, {
+  const upstream = await fetch(`${serverApiBaseUrl()}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
 
-  const envelope = (await upstream.json()) as ApiResponse<TokenPair>;
+  const raw = await upstream.text();
+  let envelope: ApiResponse<TokenPair>;
+  try {
+    envelope = JSON.parse(raw) as ApiResponse<TokenPair>;
+  } catch {
+    return NextResponse.json(
+      {
+        message:
+          raw.trim().slice(0, 120) || "Authentication service unavailable",
+      },
+      { status: upstream.status >= 400 ? upstream.status : 502 },
+    );
+  }
 
   if (!upstream.ok) {
     const response = NextResponse.json(

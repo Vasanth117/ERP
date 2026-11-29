@@ -1,9 +1,22 @@
 import { academicsTabs as academicsSectionTabs } from "@/features/college-admin/config/academics-section-tabs";
+import { attendanceSectionTabs } from "@/features/college-admin/config/attendance-section-tabs";
+import { communicationSectionTabs } from "@/features/college-admin/config/communication-section-tabs";
+import { examinationsSectionTabs } from "@/features/college-admin/config/examinations-section-tabs";
+import { facultySectionTabs } from "@/features/college-admin/config/faculty-section-tabs";
+import { financeSectionTabs } from "@/features/college-admin/config/finance-section-tabs";
+import { hrSectionTabs } from "@/features/college-admin/config/hr-section-tabs";
+import { hostelSectionTabs } from "@/features/college-admin/config/hostel-section-tabs";
+import { librarySectionTabs } from "@/features/college-admin/config/library-section-tabs";
+import { lmsSectionTabs } from "@/features/college-admin/config/lms-section-tabs";
+import { reportsSectionTabs } from "@/features/college-admin/config/reports-section-tabs";
+import { studentsSectionTabs } from "@/features/college-admin/config/students-section-tabs";
 
 export type CollegeAdminTab = {
   label: string;
   href: string;
   figmaFrame: string;
+  /** Full screen title for breadcrumbs when the frame registry route differs from `href`. */
+  pageTitle?: string;
   /** Extra path prefixes that should keep this tab highlighted (e.g. detail routes). */
   activePrefixes?: string[];
 };
@@ -19,56 +32,67 @@ export const dashboardTabs: CollegeAdminTab[] = [
     label: "Institution",
     href: "/college-admin/dashboard/institutional-overview",
     figmaFrame: "65:185",
+    pageTitle: "Institutional Overview",
   },
   {
     label: "Students",
     href: "/college-admin/dashboard/student-statistics",
     figmaFrame: "65:618",
+    pageTitle: "Student Statistics",
   },
   {
     label: "Faculty",
     href: "/college-admin/dashboard/faculty-statistics",
     figmaFrame: "65:1116",
+    pageTitle: "Faculty & Employee Statistics",
   },
   {
     label: "Departments",
     href: "/college-admin/dashboard/department-performance",
     figmaFrame: "65:1592",
+    pageTitle: "Department Performance Overview",
   },
   {
     label: "Academics",
     href: "/college-admin/dashboard/academic-analytics",
     figmaFrame: "66:1973",
+    pageTitle: "Academic Performance Analytics",
   },
   {
     label: "Attendance",
     href: "/college-admin/dashboard/attendance-overview",
     figmaFrame: "66:2485",
+    pageTitle: "Attendance Overview",
   },
   {
     label: "Exams",
     href: "/college-admin/dashboard/examination-overview",
     figmaFrame: "66:2970",
+    pageTitle: "Examination Overview",
   },
   {
     label: "Finance",
     href: "/college-admin/dashboard/finance-summary",
     figmaFrame: "66:3440",
+    pageTitle: "Finance Summary",
   },
   {
     label: "Approvals",
     href: "/college-admin/dashboard/pending-approvals",
     figmaFrame: "67:3905",
+    pageTitle: "Pending Approvals Dashboard",
   },
   {
     label: "Activities",
     href: "/college-admin/dashboard/recent-activities",
     figmaFrame: "67:4394",
+    pageTitle: "Recent Institutional Activities",
   },
   {
     label: "Alerts",
     href: "/college-admin/dashboard/alerts",
     figmaFrame: "67:4882",
+    pageTitle: "Important Alerts & Notifications",
   },
 ];
 
@@ -228,6 +252,28 @@ export const organizationTabs: CollegeAdminTab[] = [
 
 export const academicsTabs: CollegeAdminTab[] = [...academicsSectionTabs];
 
+export const studentsTabs: CollegeAdminTab[] = [...studentsSectionTabs];
+
+export const facultyTabs: CollegeAdminTab[] = [...facultySectionTabs];
+
+export const attendanceTabs: CollegeAdminTab[] = [...attendanceSectionTabs];
+
+export const examinationsTabs: CollegeAdminTab[] = [...examinationsSectionTabs];
+
+export const financeTabs: CollegeAdminTab[] = [...financeSectionTabs];
+
+export const hrTabs: CollegeAdminTab[] = hrSectionTabs as CollegeAdminTab[];
+
+export const libraryTabs: CollegeAdminTab[] = librarySectionTabs as CollegeAdminTab[];
+
+export const hostelTabs: CollegeAdminTab[] = hostelSectionTabs as CollegeAdminTab[];
+
+export const communicationTabs: CollegeAdminTab[] = communicationSectionTabs as CollegeAdminTab[];
+
+export const lmsTabs: CollegeAdminTab[] = lmsSectionTabs as CollegeAdminTab[];
+
+export const reportsTabs: CollegeAdminTab[] = reportsSectionTabs as CollegeAdminTab[];
+
 export function resolveSectionTabs(
   pathname: string,
 ): { section: string; tabs: CollegeAdminTab[] } | null {
@@ -245,6 +291,39 @@ export function resolveSectionTabs(
   }
   if (pathname.startsWith("/college-admin/academics")) {
     return { section: "Academics", tabs: academicsTabs };
+  }
+  if (pathname.startsWith("/college-admin/students")) {
+    return { section: "Students", tabs: studentsTabs };
+  }
+  if (pathname.startsWith("/college-admin/faculty")) {
+    return { section: "Faculty & Employees", tabs: facultyTabs };
+  }
+  if (pathname.startsWith("/college-admin/attendance")) {
+    return { section: "Attendance", tabs: attendanceTabs };
+  }
+  if (pathname.startsWith("/college-admin/examinations")) {
+    return { section: "Examinations", tabs: examinationsTabs };
+  }
+  if (pathname.startsWith("/college-admin/finance")) {
+    return { section: "Finance", tabs: financeTabs };
+  }
+  if (pathname.startsWith("/college-admin/hr")) {
+    return { section: "Human Resources", tabs: hrTabs };
+  }
+  if (pathname.startsWith("/college-admin/library")) {
+    return { section: "Library", tabs: libraryTabs };
+  }
+  if (pathname.startsWith("/college-admin/hostel")) {
+    return { section: "Hostel", tabs: hostelTabs };
+  }
+  if (pathname.startsWith("/college-admin/communication")) {
+    return { section: "Communication", tabs: communicationTabs };
+  }
+  if (pathname.startsWith("/college-admin/lms")) {
+    return { section: "LMS", tabs: lmsTabs };
+  }
+  if (pathname.startsWith("/college-admin/reports")) {
+    return { section: "Reports", tabs: reportsTabs };
   }
   return null;
 }

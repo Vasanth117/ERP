@@ -1,0 +1,166 @@
+"use client";
+import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { useExaminationCreationFlow } from "@/features/college-admin/context/examination-creation-flow-context";
+import { QueryState } from "@/features/college-admin/components/ui/query-state";
+import { useExaminationSessionManagementPage } from "@/features/college-admin/hooks/use-examination-session-management";
+import { cn } from "@/lib/utils";
+
+function StatusPill({ label, tone }: { label: string; tone: string }) {
+  const styles: Record<string, string> = {
+    success: "bg-[#ecfdf5] text-[#047857]",
+    warning: "bg-[#fff7ed] text-[#c2410c]",
+    error: "bg-[#fef2f2] text-[#b91c1c]",
+    info: "bg-[#eff6ff] text-[#1d4ed8]",
+    muted: "bg-[#f3f4f6] text-[#6b7280]",
+  };
+  const dot: Record<string, string> = {
+    success: "bg-[#10b981]",
+    warning: "bg-[#f97316]",
+    error: "bg-[#ef4444]",
+    info: "bg-[#3b82f6]",
+    muted: "bg-[#9ca3af]",
+  };
+  const key = tone in styles ? tone : "muted";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+        styles[key],
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", dot[key])} />
+      {label}
+    </span>
+  );
+}
+
+
+export function ExaminationSessionManagementDashboard() {
+  const [page, setPage] = useState(1);
+  const { openCreation } = useExaminationCreationFlow();
+  const { data, isLoading, isError, error, refetch } = useExaminationSessionManagementPage({ page });
+
+  return (
+    <div className="space-y-5" data-figma-frame="159:11129">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#111827]">
+            {data?.page_title ?? "Examination Session Management"}
+          </h2>
+          <p className="mt-1 text-[14px] text-[#6b7280]">{data?.page_subtitle ?? "—"}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => openCreation()}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#245dd8] px-4 text-xs font-medium text-white hover:bg-[#1f4fb8]"
+        >
+          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={data?.create_session_label ?? "Create session" } />
+        </button>
+      </div>
+
+      <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
+        {data ? (
+          <>
+            <section className="overflow-hidden rounded-xl border border-[#e8ecf2] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="flex items-center justify-between border-b border-[#f1f5f9] px-5 py-3.5">
+                <h3 className="text-[14px] font-semibold text-[#111827]">{data.sessions_section_title}</h3>
+                <span className="text-[12px] text-[#6b7280]">{data.sessions_count_label}</span>
+              </div>
+              {data.session_rows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[44rem] text-left text-[13px]">
+                    <thead>
+                      <tr className="text-[11px] font-medium uppercase tracking-wide text-[#9ca3af]">
+                        {data.table_headers.map((header, index) => (
+                          <th
+                            key={header}
+                            className={cn(
+                              "pb-3 font-medium",
+                              index === 0 ? "pl-5 pr-3" : "pr-3",
+                              index === data.table_headers.length - 1 ? "pr-5" : "",
+                            )}
+                          >
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f1f5f9]">
+                      {data.session_rows.map((row) => (
+                        <tr key={row.session_id} className="text-[#374151] hover:bg-[#f9fafb]">
+                          <td className="pl-5 py-3 pr-3 font-medium text-[#111827]">
+                            <Link href={row.detail_href} className="hover:text-[#245dd8]">
+                              {row.session_label}
+                            </Link>
+                          </td>
+                          <td className="py-3 pr-3">{row.type_label}</td>
+                          <td className="py-3 pr-3 text-[12px] text-[#6b7280]">{row.period_label}</td>
+                          <td className="py-3 pr-3">{row.programmes_label}</td>
+                          <td className="py-3 pr-3 tabular-nums">{row.students_count.toLocaleString("en-IN")}</td>
+                          <td className="py-3 pr-5">
+                            <StatusPill label={row.status_label} tone={row.status_tone} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-5 py-10 text-center text-sm text-[#9ca3af]">No examination sessions yet.</p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f1f5f9] px-5 py-3 text-[12px] text-[#6b7280]">
+                <span>{data.showing_label}</span>
+                {data.pagination.total_pages > 0 ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded border border-[#dce3ec] px-2 py-1 disabled:opacity-40"
+                      disabled={!data.pagination.has_previous}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      ‹
+                    </button>
+                    {data.pagination.page_numbers.map((num, index) =>
+                      num === -1 ? (
+                        <span key={`ellipsis-${index}`} className="px-1">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={num}
+                          type="button"
+                          className={cn(
+                            "min-w-8 rounded border px-2 py-1 tabular-nums",
+                            num === data.pagination.page
+                              ? "border-[#245dd8] bg-[#eff6ff] text-[#245dd8]"
+                              : "border-[#dce3ec]",
+                          )}
+                          onClick={() => setPage(num)}
+                        >
+                          {num}
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="rounded border border-[#dce3ec] px-2 py-1 disabled:opacity-40"
+                      disabled={!data.pagination.has_next}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      ›
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+          </>
+        ) : null}
+      </QueryState>
+    </div>
+  );
+}
