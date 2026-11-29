@@ -111,12 +111,15 @@ export function RefundManagementDashboard() {
                             </Link>
                           </td>
                           <td className="py-3.5 pr-3 text-[#374151]">{row.student_name}</td>
+                          <td className="py-3.5 pr-3 font-mono text-[12px] text-[#374151]">
+                            {row.original_transaction_label}
+                          </td>
                           <td className="py-3.5 pr-3 text-right tabular-nums font-medium text-[#111827]">
                             {row.amount_label}
                           </td>
-                          <td className="py-3.5 pr-3 text-[#374151]">{row.date_label}</td>
+                          <td className="py-3.5 pr-3 text-[#374151]">{row.requested_label}</td>
                           <td className="py-3.5 pr-5 text-right">
-                            <FinancePaymentStatusPill label={row.status_label} tone={row.status_tone} />
+                            <FinancePaymentStatusPill label={row.stage_label} tone={row.stage_tone} />
                           </td>
                         </tr>
                       ))}
