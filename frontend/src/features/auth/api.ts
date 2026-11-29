@@ -1,4 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
+import { unwrapApiData, type ApiResponse } from "@/lib/api/envelope";
+import { applyAuthHeaders } from "@/lib/api/auth-headers";
 import { parseResponseJson } from "@/lib/api/parse-response-body";
 import { useBffAuth } from "@/lib/env";
 import {
@@ -12,7 +14,48 @@ import {
 } from "@/lib/auth/session-client";
 import type { AuthUser, LoginInput, TokenPair } from "@/lib/auth/types";
 
+async function fetchCurrentUserViaBff(): Promise<AuthUser> {
+  const headers = new Headers();
+  applyAuthHeaders(headers);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/me", {
+      method: "GET",
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Check your connection and try again.",
+    );
+  }
+
+  const parsed = await parseResponseJson<ApiResponse<AuthUser>>(response);
+  if (!parsed.ok) {
+    throw new Error(
+      response.ok
+        ? "Could not load your profile."
+        : "Sign-in is temporarily unavailable. Please try again.",
+    );
+  }
+
+  if (!response.ok) {
+    const message =
+      parsed.data.error?.message ??
+      (response.status === 401
+        ? "Your session expired. Please sign in again."
+        : "Could not load your profile.");
+    throw new Error(message);
+  }
+
+  return unwrapApiData(parsed.data);
+}
+
 export async function fetchCurrentUser(): Promise<AuthUser> {
+  if (useBffAuth()) {
+    return fetchCurrentUserViaBff();
+  }
   return apiRequest<AuthUser>("/auth/me");
 }
 
