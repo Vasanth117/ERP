@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import math
 import re
 from datetime import date
@@ -26,6 +28,7 @@ from app.modules.college_admin.finance_payment_page_shared import (
     offline_reference,
     offline_status,
     page_numbers,
+    payment_receipt_detail_href,
     payment_sub_nav,
     transaction_status,
 )
@@ -43,7 +46,7 @@ from app.modules.college_admin.schemas import (
 from app.modules.accounts_finance.phase3_enums import PaymentGatewayEnvironment
 from app.modules.accounts_finance.phase3_models import PaymentGatewayConfiguration
 from app.modules.finance.finance_enums import PaymentTransactionStatus
-from app.modules.finance.finance_models import PaymentTransaction
+from app.modules.finance.finance_models import PaymentReceipt, PaymentTransaction
 from app.modules.finance.payment_verification import apply_verified_payment
 
 _ONLINE_PAGE_SIZE = 4
@@ -293,6 +296,7 @@ async def get_offline_payment_collection_page(
     *,
     page: int = 1,
 ) -> OfflinePaymentCollectionPageRead:
+    tenant_id = require_college_tenant_scope(scope)
     now = utcnow()
     today = now.date()
     txs = await _load_tenant_transactions(scope)
@@ -365,11 +369,23 @@ async def get_offline_payment_collection_page(
     users = await User.find(In(User.id, list(user_ids))).to_list() if user_ids else []
     user_names = {u.id: (u.full_name or "—").strip() or "—" for u in users}
 
+    tx_ids = [t.transaction_id for t in page_slice]
+    receipts = (
+        await PaymentReceipt.find(
+            Eq(PaymentReceipt.tenant_id, tenant_id),
+            In(PaymentReceipt.transaction_id, tx_ids),
+        ).to_list()
+        if tx_ids
+        else []
+    )
+    receipt_by_tx = {row.transaction_id: row.receipt_id for row in receipts}
+
     offline_rows: list[FinanceOfflinePaymentTableRow] = []
     for tx in page_slice:
         status_label, status_tone = offline_status(tx)
         offline_rows.append(
             FinanceOfflinePaymentTableRow(
+                transaction_id=tx.transaction_id,
                 reference=offline_reference(tx),
                 student_name=user_names.get(tx.student_user_id, "—"),
                 method_label=method_label(tx),
@@ -377,7 +393,10 @@ async def get_offline_payment_collection_page(
                 counter_label=counter_label(tx),
                 status_label=status_label,
                 status_tone=status_tone,
-                detail_href="/college-admin/finance/offline-payment-collection",
+                detail_href=payment_receipt_detail_href(
+                    receipt_id=receipt_by_tx.get(tx.transaction_id),
+                    transaction_id=tx.transaction_id,
+                ),
             )
         )
 
@@ -419,23 +438,37 @@ def _method_filter_match(tx: PaymentTransaction, method_code: str | None) -> boo
     return code in label
 
 
-async def get_payment_transactions_page(
-    scope: AccessScope,
+def _method_filter_options(txs: list[PaymentTransaction]) -> list[StudentAdminDashboardFilterOption]:
+    codes_seen: dict[str, str] = {}
+    for tx in txs:
+        label = method_label(tx)
+        code = label.lower().replace(" ", "_")
+        codes_seen.setdefault(code, label)
+    if not codes_seen:
+        return [
+            StudentAdminDashboardFilterOption(value="all", label="All methods"),
+            StudentAdminDashboardFilterOption(value="upi", label="UPI"),
+            StudentAdminDashboardFilterOption(value="net_banking", label="Net banking"),
+            StudentAdminDashboardFilterOption(value="card", label="Card"),
+        ]
+    return [
+        StudentAdminDashboardFilterOption(value="all", label="All methods"),
+        *[
+            StudentAdminDashboardFilterOption(value=code, label=label)
+            for code, label in sorted(codes_seen.items(), key=lambda item: item[1].lower())
+        ],
+    ]
+
+
+async def _filter_payment_transactions(
+    txs: list[PaymentTransaction],
     *,
-    page: int = 1,
     search: str | None = None,
     month: str | None = None,
     method: str | None = None,
     status: str | None = None,
-) -> PaymentTransactionsPageRead:
-    now = utcnow()
-    txs = await _load_tenant_transactions(scope)
+) -> tuple[list[PaymentTransaction], date, date]:
     month_start, month_end = _month_bounds(month)
-    month_options_months: set[tuple[int, int]] = set()
-    for tx in txs:
-        d = tx.created_at.date() if not tx.created_at.tzinfo else tx.created_at.replace(tzinfo=None).date()
-        month_options_months.add((d.year, d.month))
-
     filtered = [t for t in txs if _tx_in_month(t, month_start, month_end)]
     filtered = [t for t in filtered if _method_filter_match(t, method)]
     filtered = [t for t in filtered if _status_filter_match(t, status)]
@@ -455,6 +488,28 @@ async def get_payment_transactions_page(
             or needle in (t.invoice_id or "").lower()
             or needle in user_names.get(t.student_user_id, "")
         ]
+    return filtered, month_start, month_end
+
+
+async def get_payment_transactions_page(
+    scope: AccessScope,
+    *,
+    page: int = 1,
+    search: str | None = None,
+    month: str | None = None,
+    method: str | None = None,
+    status: str | None = None,
+) -> PaymentTransactionsPageRead:
+    now = utcnow()
+    txs = await _load_tenant_transactions(scope)
+    month_options_months: set[tuple[int, int]] = set()
+    for tx in txs:
+        d = tx.created_at.date() if not tx.created_at.tzinfo else tx.created_at.replace(tzinfo=None).date()
+        month_options_months.add((d.year, d.month))
+
+    filtered, month_start, month_end = await _filter_payment_transactions(
+        txs, search=search, month=month, method=method, status=status
+    )
 
     total = len(filtered)
     pagination, start, _ = _pagination(total, page, _TRANSACTIONS_PAGE_SIZE)
@@ -471,12 +526,7 @@ async def get_payment_transactions_page(
         )
 
     selected_month = month or month_start.strftime("%Y-%m")
-    method_options = [
-        StudentAdminDashboardFilterOption(value="all", label="All methods"),
-        StudentAdminDashboardFilterOption(value="upi", label="UPI"),
-        StudentAdminDashboardFilterOption(value="net_banking", label="Net banking"),
-        StudentAdminDashboardFilterOption(value="card", label="Card"),
-    ]
+    method_options = _method_filter_options(txs)
     status_options = [
         StudentAdminDashboardFilterOption(value="all", label="All statuses"),
         StudentAdminDashboardFilterOption(value="verified", label="Verified"),
@@ -489,7 +539,7 @@ async def get_payment_transactions_page(
         page_title="Payment Transactions",
         page_subtitle="All verified, pending and failed payments",
         export_label="Export",
-        export_href="/college-admin/finance/payment-transactions?export=1",
+        export_href="/college-admin/finance-administration/payments/transactions/export",
         search_placeholder="Search transaction, student or invoice",
         sub_nav=payment_sub_nav("all"),
         month_filter_label="Month",
@@ -508,3 +558,39 @@ async def get_payment_transactions_page(
         pagination=pagination,
         generated_at=now,
     )
+
+
+async def export_payment_transactions_csv(
+    scope: AccessScope,
+    *,
+    search: str | None = None,
+    month: str | None = None,
+    method: str | None = None,
+    status: str | None = None,
+) -> str:
+    txs = await _load_tenant_transactions(scope)
+    filtered, month_start, _ = await _filter_payment_transactions(
+        txs, search=search, month=month, method=method, status=status
+    )
+    rows = await build_transaction_rows(filtered)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Month", month_label(month_start)])
+    writer.writerow(["Method filter", method or "all"])
+    writer.writerow(["Status filter", status or "all"])
+    if search:
+        writer.writerow(["Search", search])
+    writer.writerow([])
+    writer.writerow(_TABLE_HEADERS_ONLINE)
+    for row in rows:
+        writer.writerow(
+            [
+                row.transaction_id,
+                row.student_name,
+                row.invoice_label,
+                row.method_label,
+                row.amount_label,
+                row.status_label,
+            ]
+        )
+    return buffer.getvalue()

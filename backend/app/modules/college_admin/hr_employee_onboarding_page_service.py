@@ -195,7 +195,7 @@ async def get_hr_employee_onboarding_page(
         page_title="Employee Onboarding",
         page_subtitle="Joining checklists for new employees",
         new_onboarding_label="New onboarding",
-        new_onboarding_href="/college-admin/hr/employee-onboarding?create=1",
+        new_onboarding_href="/college-admin/hr/employee-onboarding?onboarding=1",
         sub_nav=_SUB_NAV,
         onboarding_section_title="Onboarding",
         table_headers=_TABLE_HEADERS,

@@ -251,7 +251,7 @@ async def get_hr_recruitment_management_page(
         page_title="Recruitment Management",
         page_subtitle="Vacancies, applicants and interviews",
         new_vacancy_label="New vacancy",
-        new_vacancy_href="/college-admin/hr/recruitment-management?create=1",
+        new_vacancy_href="/college-admin/hr/recruitment-management?vacancy=1",
         kpis=kpis,
         sub_nav=_SUB_NAV,
         vacancies_section_title="Vacancies",

@@ -30,6 +30,9 @@ from app.modules.college_admin.finance_admin_schemas import (
     FeeStructureUpsert,
     FinancialPeriodUpsert,
     OfflineCollectionCreate,
+    ScholarshipProgramUpsert,
+    OfflineCollectionMethod,
+    offline_gateway_for_method,
     ReconciliationConfirm,
     RefundDecision,
 )
@@ -40,10 +43,12 @@ from app.modules.students.models import StudentProfile
 from app.modules.finance.finance_enums import FeeDemandStatus, PaymentTransactionStatus, RefundStatus
 from app.modules.finance.finance_models import (
     FeeConcession,
+    PaymentReceipt,
     PaymentTransaction,
     RefundRecord,
     StudentFeeDemand,
     StudentFeeInvoice,
+    ScholarshipProgram,
     StudentFeeStructure,
     StudentFinancialLedgerEntry,
 )
@@ -442,6 +447,9 @@ async def record_offline_collection(scope: AccessScope, payload: OfflineCollecti
             return {"transaction_id": existing.transaction_id, "status": existing.status.value, "duplicate": True}
         raise AppError(code="CONFLICT", message="Idempotency key already used", status_code=409)
     transaction_id = f"pay_{uuid4().hex}"
+    gateway = offline_gateway_for_method(payload.payment_method, payload.counter_code)
+    is_instrument = payload.payment_method in (OfflineCollectionMethod.CHEQUE, OfflineCollectionMethod.DEMAND_DRAFT)
+    status = PaymentTransactionStatus.PENDING if is_instrument else PaymentTransactionStatus.SUCCESS
     tx = PaymentTransaction(
         tenant_id=tenant_id,
         student_user_id=student_id,
@@ -449,22 +457,32 @@ async def record_offline_collection(scope: AccessScope, payload: OfflineCollecti
         idempotency_key=payload.idempotency_key,
         demand_id=payload.demand_id,
         amount=payload.amount,
-        status=PaymentTransactionStatus.SUCCESS,
-        gateway="offline",
+        status=status,
+        gateway=gateway,
         offline_reference=payload.offline_reference,
         payment_mode="offline",
-        webhook_verified=True,
+        webhook_verified=not is_instrument,
     )
     await tx.insert()
-    await reconcile_successful_payment(tx)
-    await PaymentReconciliationRecord(
-        tenant_id=tenant_id,
-        transaction_id=transaction_id,
-        gateway_reference=payload.offline_reference,
-        reconciled=True,
-        actor_id=scope.user_id,
-    ).insert()
-    return {"transaction_id": transaction_id, "status": tx.status.value}
+    if status == PaymentTransactionStatus.SUCCESS:
+        await reconcile_successful_payment(tx)
+        await PaymentReconciliationRecord(
+            tenant_id=tenant_id,
+            transaction_id=transaction_id,
+            gateway_reference=payload.offline_reference,
+            reconciled=True,
+            actor_id=scope.user_id,
+        ).insert()
+    receipt = await PaymentReceipt.find_one(
+        Eq(PaymentReceipt.tenant_id, tenant_id),
+        Eq(PaymentReceipt.transaction_id, transaction_id),
+    )
+    return {
+        "transaction_id": transaction_id,
+        "status": tx.status.value,
+        "receipt_id": receipt.receipt_id if receipt else None,
+        "payment_method": payload.payment_method.value,
+    }
 
 
 async def list_transactions(scope: AccessScope, pagination: Pagination) -> Page[dict]:
@@ -565,6 +583,41 @@ async def student_ledger(scope: AccessScope, student_user_id: str, pagination: P
         limit=pagination.limit,
         offset=pagination.offset,
     )
+
+
+async def create_scholarship_program(scope: AccessScope, payload: ScholarshipProgramUpsert) -> dict:
+    authorize(scope, Permission.FINANCE_ADMIN_MANAGE)
+    tenant_id = require_college_tenant_scope(scope)
+    programme_id = f"schprog_{uuid4().hex[:12]}"
+    applications_open = payload.applications_open or payload.program_status == "open"
+    doc = ScholarshipProgram(
+        tenant_id=tenant_id,
+        programme_id=programme_id,
+        scholarship_code=(payload.scholarship_code or "").strip() or None,
+        title=payload.title.strip(),
+        description=(payload.description or "").strip() or None,
+        funding_source=payload.funding_source,
+        scholarship_type=payload.scholarship_type,
+        academic_year_label=payload.academic_year_label,
+        applicable_programmes=payload.applicable_programmes,
+        eligible_student_categories=payload.eligible_student_categories,
+        max_award_amount=payload.max_award_amount,
+        max_awards=payload.max_awards,
+        application_start=payload.application_start,
+        application_deadline=payload.application_deadline,
+        program_status=payload.program_status,
+        applications_open=applications_open,
+    )
+    await doc.insert()
+    await _financial_approval(
+        scope,
+        tenant_id,
+        scope_key="scholarship_program",
+        resource_type="scholarship_program",
+        resource_id=programme_id,
+        decision="created",
+    )
+    return {"programme_id": programme_id, "title": doc.title}
 
 
 async def create_concession(scope: AccessScope, payload: ConcessionCreate) -> dict:

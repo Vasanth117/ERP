@@ -9,6 +9,7 @@ export type ReceiptManagementPageQuery = {
 };
 
 export type FinanceReceiptTableRow = {
+  receipt_id: string;
   receipt_label: string;
   student_name: string;
   invoice_label: string;

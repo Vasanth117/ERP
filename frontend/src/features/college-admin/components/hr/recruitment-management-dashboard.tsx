@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { HrVacancyCreateModal } from "@/features/college-admin/components/hr/hr-vacancy-create-modal";
 import {
   CollegeAdminKpiGrid,
   CollegeAdminUserDashboardKpiCard,
@@ -139,11 +142,35 @@ function mergeView(data: HrRecruitmentManagementPage | undefined) {
   };
 }
 
+function NewVacancyButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={className}>
+      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={label} />
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function RecruitmentManagementDashboard() {
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const queryParams = useMemo(() => ({ page, page_size: 4 }), [page]);
   const { data, isLoading, isError, error, refetch, isFetching } = useHrRecruitmentManagementPage(queryParams);
   const view = mergeView(data);
+
+  const vacancyLabel = view.new_vacancy_label;
+  const openCreate = useCallback(() => setCreateOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("vacancy") !== "1" || createOpen) return;
+    openCreate();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("vacancy");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [createOpen, openCreate, pathname, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="160:7882">
@@ -154,12 +181,7 @@ export function RecruitmentManagementDashboard() {
           <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#111827]">{view.page_title}</h2>
           <p className="mt-1 text-[14px] text-[#6b7280]">{view.page_subtitle}</p>
         </div>
-        <Link
-          href={view.new_vacancy_href}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#245dd8] px-4 text-xs font-medium text-white hover:bg-[#1f4fb8]"
-        >
-          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={view.new_vacancy_label} />
-        </Link>
+        <NewVacancyButton label={vacancyLabel} onClick={openCreate} className="shrink-0" />
       </div>
 
       {isLoading || isFetching ? (
@@ -219,7 +241,10 @@ export function RecruitmentManagementDashboard() {
                   ) : (
                     <tr>
                       <td colSpan={view.table_headers.length} className="px-5 py-10 text-center text-sm text-[#9ca3af]">
-                        No vacancies yet. Create a vacancy when you are ready to recruit.
+                        <p>No vacancies yet. Create a vacancy when you are ready to recruit.</p>
+                        <div className="mt-4 flex justify-center">
+                          <NewVacancyButton label={vacancyLabel} onClick={openCreate} />
+                        </div>
                       </td>
                     </tr>
                   )}
@@ -238,6 +263,8 @@ export function RecruitmentManagementDashboard() {
           </footer>
         </>
       ) : null}
+
+      <HrVacancyCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

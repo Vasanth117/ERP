@@ -38,16 +38,18 @@ export function CollegeAdminSectionNav({
   className,
   onSelect,
   showIcons = true,
+  "aria-label": ariaLabel = "Section navigation",
 }: {
   items: CollegeAdminSectionNavItem[];
   className?: string;
   onSelect?: (key: string) => void;
   showIcons?: boolean;
+  "aria-label"?: string;
 }) {
   if (!items.length) return null;
 
   return (
-    <nav className={cn("flex flex-wrap items-center gap-1", className)} aria-label="Section navigation">
+    <nav className={cn("flex flex-wrap items-center gap-1", className)} aria-label={ariaLabel}>
       {items.map((item) => {
         const classes = itemClassName(item.active);
         const content = showIcons ? (

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
-import { CollegeAdminPrimaryLink } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
 import { FinanceReconciliationSubNav } from "@/features/college-admin/components/finance/finance-reconciliation-sub-nav";
+import { FinancialReportCreateModal } from "@/features/college-admin/components/finance/financial-report-create-modal";
 import { FinancePaymentPagination } from "@/features/college-admin/components/finance/finance-payment-ui";
 import {
   CollegeAdminPanelEmptyState,
@@ -15,9 +17,34 @@ import { QueryState } from "@/features/college-admin/components/ui/query-state";
 import { useFinancialReportsPage } from "@/features/college-admin/hooks/use-financial-reports-page";
 import { cn } from "@/lib/utils";
 
+function CreateReportButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={className}>
+      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={label} />
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function FinancialReportsDashboard() {
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { data, isLoading, isError, error, refetch } = useFinancialReportsPage({ page });
+
+  const createLabel = data?.create_report_label ?? "Create report";
+  const showHeaderAction = !data || data.report_rows.length > 0;
+  const openCreate = useCallback(() => setCreateOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("report") !== "1" || createOpen) return;
+    openCreate();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("report");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [createOpen, openCreate, pathname, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="finance-reports">
@@ -32,12 +59,7 @@ export function FinancialReportsDashboard() {
             {data?.page_subtitle ?? "Collection, dues and refund reports"}
           </p>
         </div>
-        <CollegeAdminPrimaryLink
-          href={data?.create_report_href ?? "/college-admin/finance/financial-reports?create=1"}
-          className="shrink-0"
-        >
-          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={data?.create_report_label ?? "Create report"} />
-        </CollegeAdminPrimaryLink>
+        {showHeaderAction ? <CreateReportButton label={createLabel} onClick={openCreate} className="shrink-0" /> : null}
       </div>
 
       <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
@@ -91,11 +113,17 @@ export function FinancialReportsDashboard() {
                 </table>
               </div>
             ) : (
-              <CollegeAdminPanelEmptyState title="No reports configured" />
+              <CollegeAdminPanelEmptyState
+                title="No reports configured"
+                description="Create a saved report with templates, formats and an optional schedule."
+                action={<CreateReportButton label={createLabel} onClick={openCreate} />}
+              />
             )}
           </CollegeAdminTablePanel>
         ) : null}
       </QueryState>
+
+      <FinancialReportCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

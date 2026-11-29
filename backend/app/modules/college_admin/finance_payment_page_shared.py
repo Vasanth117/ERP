@@ -54,18 +54,22 @@ def method_label(tx: PaymentTransaction) -> str:
     mode = (tx.payment_mode or "online").lower()
     gateway = (tx.gateway or "").lower()
     ref = (tx.offline_reference or "").lower()
-    if "upi" in gateway or "upi" in ref:
-        return "UPI"
     if mode == "offline":
-        if "cheque" in ref or "cheque" in gateway:
+        if gateway == "cheque" or "cheque" in ref:
             return "Cheque"
-        if "dd" in ref or "demand" in ref:
+        if gateway in ("demand_draft", "dd") or "demand" in ref or "dd" in ref:
             return "Demand draft"
-        if any(k in ref or k in gateway for k in ("neft", "net", "bank", "rtgs", "imps")):
+        if gateway == "upi" or "upi" in ref:
+            return "UPI"
+        if gateway in ("neft", "rtgs", "imps", "bank_transfer") or any(
+            k in ref or k in gateway for k in ("neft", "net", "bank", "rtgs", "imps")
+        ):
             return "Net banking"
-        if "cash" in ref or "counter" in gateway:
+        if gateway.startswith("counter") or "cash" in ref or "counter" in gateway:
             return "Cash"
         return "Counter"
+    if "upi" in gateway or "upi" in ref:
+        return "UPI"
     if "card" in gateway:
         return "Card"
     if mode == "online":
@@ -167,6 +171,12 @@ def is_online_tx(tx: PaymentTransaction) -> bool:
 
 def is_offline_tx(tx: PaymentTransaction) -> bool:
     return (tx.payment_mode or "").lower() == "offline"
+
+
+def payment_receipt_detail_href(*, receipt_id: str | None, transaction_id: str) -> str:
+    if receipt_id:
+        return f"/college-admin/finance/receipt-management?receipt={receipt_id}"
+    return f"/college-admin/finance/payment-transactions?search={transaction_id}"
 
 
 def month_label(when: date) -> str:
