@@ -17,6 +17,7 @@ class User(Document):
   role: Role
   tenant_id: PydanticObjectId | None = None
   department_id: PydanticObjectId | None = None
+  profile_photo_ref: str | None = None
   is_active: bool = True
   created_at: datetime = Field(default_factory=utcnow)
   updated_at: datetime = Field(default_factory=utcnow)

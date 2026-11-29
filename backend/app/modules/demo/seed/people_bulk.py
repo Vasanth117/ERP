@@ -164,7 +164,7 @@ def _build_student_batch(
                     )
                 ],
                 bio=f"Demo student in {prog_name}, batch {batch_year}. Synthetic GHIT profile.",
-                profile_photo_ref=avatar_storage_key(tenant_key, i),
+                profile_photo_ref=avatar_storage_key(tenant_key, i, role="student"),
             )
         )
         rosters.append(

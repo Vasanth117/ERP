@@ -9,6 +9,11 @@ DEMO_INSTITUTION_EMAIL = "info@ghit-demo.edu"
 DEMO_EMAIL_DOMAIN = "ghit-demo.edu"
 DEMO_PASSWORD = "DemoCollege123!"
 
+# demo_avatars_500.zip — 250 boys + 250 girls PNG portraits (reused across all demo people)
+DEMO_AVATAR_BOYS = 250
+DEMO_AVATAR_GIRLS = 250
+DEMO_AVATAR_POOL = DEMO_AVATAR_BOYS + DEMO_AVATAR_GIRLS
+
 DEMO_ACADEMIC_YEAR = "2025-26"
 DEMO_SEMESTER = "Odd"
 

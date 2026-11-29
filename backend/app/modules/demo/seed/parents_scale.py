@@ -80,7 +80,7 @@ async def seed_parents_scale(ctx: DemoSeedContext) -> None:
                     postal_code=str(641001 + (i % 80)),
                     country="India",
                 ),
-                profile_photo_ref=avatar_storage_key(tenant_key, i + 40),
+                profile_photo_ref=avatar_storage_key(tenant_key, i, role="parent"),
                 account_status=ParentAccountStatus.ACTIVE,
                 email_verified=True,
                 mobile_verified=True,

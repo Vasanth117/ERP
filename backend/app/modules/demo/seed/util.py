@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from pymongo.errors import BulkWriteError, OperationFailure
+
+from app.modules.demo.constants import DEMO_AVATAR_BOYS, DEMO_AVATAR_GIRLS
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +76,35 @@ async def safe_insert(document) -> bool:
         raise
 
 
-def avatar_storage_key(tenant_id: str, slot: int, pool_size: int = 160) -> str:
+def demo_avatars_zip_path() -> Path | None:
+    """Locate demo_avatars_500.zip at the repository root."""
+    repo_root = Path(__file__).resolve().parents[5]
+    candidate = repo_root / "demo_avatars_500.zip"
+    return candidate if candidate.is_file() else None
+
+
+def avatar_gender_for_index(index: int, *, role: str = "student") -> str:
+    if role == "parent":
+        return "girls" if index % 3 == 1 else "boys"
+    if role == "faculty":
+        return "boys" if index % 5 else "girls"
+    return "girls" if index % 2 else "boys"
+
+
+def avatar_storage_key(
+    tenant_id: str,
+    index: int,
+    *,
+    gender: str | None = None,
+    role: str = "student",
+) -> str:
+    pool = DEMO_AVATAR_BOYS if (gender or avatar_gender_for_index(index, role=role)) == "boys" else DEMO_AVATAR_GIRLS
+    g = gender or avatar_gender_for_index(index, role=role)
+    slot = (index % pool) + 1
+    return f"{tenant_id}/avatars/demo_{g}_{slot:03d}.png"
+
+
+def legacy_avatar_storage_key(tenant_id: str, slot: int, pool_size: int = 160) -> str:
     return f"{tenant_id}/avatars/demo_{slot % pool_size:03d}.svg"
 
 

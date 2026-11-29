@@ -20,7 +20,7 @@ from app.modules.demo.seed.foundation import seed_foundation
 from app.modules.demo.seed.exam_dashboard_results import seed_exam_dashboard_results
 from app.modules.demo.seed.hr_ops import seed_hr_ops
 from app.modules.demo.seed.institution_departments import sync_institution_departments
-from app.modules.demo.seed.media import seed_media
+from app.modules.demo.seed.media import backfill_demo_profile_photos, upload_demo_avatars
 from app.modules.demo.seed.operations import seed_operations
 from app.modules.demo.seed.parents_scale import seed_parents_scale
 from app.modules.demo.seed.people import seed_people
@@ -62,7 +62,7 @@ async def seed_demo_college(
         run = None
 
     try:
-        await seed_media(ctx)
+        await upload_demo_avatars(ctx)
         ctx = await seed_people(ctx, student_count=students, faculty_count=faculty)
         try:
             await sync_institution_departments(ctx)
@@ -76,6 +76,7 @@ async def seed_demo_college(
         await seed_campus_ops(ctx)
         await seed_admissions(ctx)
         await seed_parents_scale(ctx)
+        await backfill_demo_profile_photos(ctx)
         await seed_hr_ops(ctx)
         await seed_examinations_depth(ctx)
         try:

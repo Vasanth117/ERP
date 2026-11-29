@@ -63,7 +63,7 @@ Platform Super Admin / Platform Admin remain platform-level accounts (not GHIT t
 ## Generation pipeline
 
 1. `seed_foundation` — tenant, 5 campuses, 23 departments, academic year, subscription, branding  
-2. `seed_media` — 160 synthetic SVG portraits in LMS storage  
+2. `upload_demo_avatars` — 500 PNG portraits (`demo_avatars_500.zip`: 250 boys + 250 girls) in LMS storage; profile refs cycle by index/gender  
 3. `seed_people` — named role accounts, HODs, batched faculty & detailed students  
 4. `seed_academics_master` — 6 academic years, programmes, ~1,100 courses, sections, faculty assignments, grading policy  
 5. `seed_operations` — timetable shell, exam session, finance COA, hostel/library facility stubs  
@@ -71,6 +71,7 @@ Platform Super Admin / Platform Admin remain platform-level accounts (not GHIT t
 7. `seed_campus_ops` — library catalogue/copies/loans, hostel rooms/beds/residents, transport routes  
 8. `seed_admissions` — confirmed applications for every student plus extra pending/rejected  
 9. `seed_parents_scale` — parent users, profiles, verified relationships and grants  
+9b. `backfill_demo_profile_photos` — align all student/parent `profile_photo_ref` keys after people are seeded  
 10. `seed_hr_ops` — 6 payroll periods, runs, payments, published DEMO payslips  
 11. `seed_examinations_depth` — published subject marks, GPA, enrollments  
 12. `seed_communication` — institution/department/hostel/library/transport notices (in-app only)  

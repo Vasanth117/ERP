@@ -19,6 +19,10 @@ from app.modules.auth.models import User
 from app.modules.college_admin.academic_config_models import AcademicProgramme
 from app.modules.college_admin.identity_models import DepartmentStatus, InstitutionDepartment
 from app.modules.college_admin.integrations.operational_reader import OperationalDataReader
+from app.modules.college_admin.integrations.published_results_fallback import (
+    load_published_semester_marks,
+    pass_rate_from_marks,
+)
 from app.modules.college_admin.models import InstitutionSettings
 from app.modules.college_admin.policy import require_college_tenant_scope
 from app.modules.college_admin.schemas import (
@@ -38,7 +42,7 @@ from app.modules.examinations.exam_cell_grading_models import ExamSemesterResult
 from app.modules.examinations.exam_cell_models import ExamSession
 from app.modules.students.arrear_backlog_enums import BacklogStatus
 from app.modules.students.arrear_backlog_models import StudentArrearReference
-from app.modules.students.models import StudentProfile
+from app.modules.students.models import StudentAcademicRecord, StudentProfile
 
 _reader = OperationalDataReader()
 
@@ -211,7 +215,16 @@ async def get_academic_performance_overview(
         ).to_list()
     current_results = [r for r in current_results if r.student_user_id in user_ids or not user_ids]
 
-    overall_pass = _pass_rate(current_results)
+    fallback_marks = []
+    if not current_results:
+        fallback_marks = await load_published_semester_marks(
+            tenant_id,
+            academic_year_label=ay_label,
+            semester_label=sem_label,
+            student_user_ids=user_ids if user_ids else None,
+        )
+
+    overall_pass = _pass_rate(current_results) if current_results else pass_rate_from_marks(fallback_marks)
 
     prev_sessions = [s for s in all_sessions if not session_matches(s)]
     prev_session = prev_sessions[-1] if prev_sessions else None
@@ -239,6 +252,15 @@ async def get_academic_performance_overview(
 
     cgpas = [float(r.cgpa) for r in semester_results if r.cgpa is not None]
     avg_cgpa = round(mean(cgpas), 2) if cgpas else None
+    if avg_cgpa is None and (filtered_profiles or profiles):
+        acad_rows = await StudentAcademicRecord.find(Eq(StudentAcademicRecord.tenant_id, tenant_id)).to_list()
+        if ay_label:
+            acad_rows = [r for r in acad_rows if r.academic_year_label == ay_label]
+        if sem_label:
+            acad_rows = [r for r in acad_rows if r.semester_label == sem_label]
+        acad_rows = [r for r in acad_rows if r.user_id in user_ids]
+        acad_cgpas = [float(r.cgpa) for r in acad_rows if r.cgpa is not None]
+        avg_cgpa = round(mean(acad_cgpas), 2) if acad_cgpas else None
 
     ug_cgpas: list[float] = []
     pg_cgpas: list[float] = []
@@ -258,6 +280,11 @@ async def get_academic_performance_overview(
             distinction_students.add(row.student_user_id)
         elif row.grade_point is not None and row.grade_point >= 8.5:
             distinction_students.add(row.student_user_id)
+    for mark in fallback_marks:
+        if mark.grade_letter and mark.grade_letter.upper() in _DISTINCTION_GRADES:
+            distinction_students.add(mark.student_user_id)
+        elif mark.grade_points is not None and mark.grade_points >= 8.5:
+            distinction_students.add(mark.student_user_id)
 
     enrolled = len(filtered_profiles) if filtered_profiles else len(profiles)
     distinction_pct = round((len(distinction_students) / enrolled) * 100, 1) if enrolled else None
@@ -287,6 +314,16 @@ async def get_academic_performance_overview(
                 university_benchmark_pct=_benchmark_for_label(settings, label),
             )
         )
+    if not trend_points and fallback_marks:
+        year_bit = ay_label.split("-")[0] if ay_label else ""
+        trend_label = f"{sem_label or 'Semester'} {year_bit}".strip()
+        trend_points.append(
+            PassRateTrendPoint(
+                label=trend_label,
+                college_pass_rate_pct=pass_rate_from_marks(fallback_marks),
+                university_benchmark_pct=_benchmark_for_label(settings, trend_label),
+            )
+        )
 
     bucket_stats: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for row in current_results:
@@ -298,6 +335,18 @@ async def get_academic_performance_overview(
             ay_label,
         )
         if row.outcome == ExamSubjectResultOutcome.PASS:
+            bucket_stats[bucket][0] += 1
+        else:
+            bucket_stats[bucket][1] += 1
+    for mark in fallback_marks:
+        profile = profile_by_user.get(mark.student_user_id)
+        bucket = _study_bucket(
+            profile.batch_label if profile else None,
+            profile.programme_code if profile else None,
+            prog_by_code,
+            ay_label,
+        )
+        if (mark.pass_fail or "").lower() == "pass":
             bucket_stats[bucket][0] += 1
         else:
             bucket_stats[bucket][1] += 1
@@ -332,6 +381,17 @@ async def get_academic_performance_overview(
             stats["dept_ids"].append(profile.department_id)
         if not stats["name"]:
             stats["name"] = row.course_code
+    for mark in fallback_marks:
+        stats = course_stats[mark.course_code]
+        if (mark.pass_fail or "").lower() == "pass":
+            stats["pass"] += 1
+        else:
+            stats["fail"] += 1
+        profile = profile_by_user.get(mark.student_user_id)
+        if profile and profile.department_id:
+            stats["dept_ids"].append(profile.department_id)
+        if not stats["name"]:
+            stats["name"] = mark.course_name or mark.course_code
 
     prev_by_course: dict[str, float | None] = {}
     if prev_session:
@@ -382,6 +442,9 @@ async def get_academic_performance_overview(
     for row in current_results:
         if row.grade_letter:
             grade_counts[row.grade_letter.upper()] += 1
+    for mark in fallback_marks:
+        if mark.grade_letter:
+            grade_counts[mark.grade_letter.upper()] += 1
     grade_total = sum(grade_counts.values())
     grade_distribution = [
         GradeDistributionItem(

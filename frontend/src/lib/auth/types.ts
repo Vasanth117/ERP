@@ -9,6 +9,7 @@ export type AuthUser = {
   role: UserRole;
   tenant_id: string | null;
   department_id: string | null;
+  profile_photo_ref?: string | null;
   is_active: boolean;
   created_at: string;
 };

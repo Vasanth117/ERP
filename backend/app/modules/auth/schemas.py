@@ -60,6 +60,7 @@ class UserRead(BaseModel):
   role: Role
   tenant_id: str | None
   department_id: str | None
+  profile_photo_ref: str | None = None
   is_active: bool
   created_at: datetime
 
@@ -72,6 +73,7 @@ class UserRead(BaseModel):
       role=user.role,
       tenant_id=str(user.tenant_id) if user.tenant_id else None,
       department_id=str(user.department_id) if user.department_id else None,
+      profile_photo_ref=user.profile_photo_ref,
       is_active=user.is_active,
       created_at=user.created_at,
     )
