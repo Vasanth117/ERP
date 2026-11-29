@@ -32,6 +32,23 @@ class RecruitmentCreate(BaseModel):
     department_id: str | None = None
 
 
+class CollegeHrVacancyCreate(BaseModel):
+    job_title: str = Field(min_length=1, max_length=200)
+    department_id: str
+    vacancies: int = Field(default=1, ge=1)
+    employment_type: str = Field(default="full_time", max_length=64)
+    job_description: str = ""
+    qualifications: str = ""
+    application_deadline: date | None = None
+    reason_for_hiring: str | None = None
+    publish_now: bool = True
+
+
+class CollegeHrOnboardingStart(BaseModel):
+    user_id: str
+    joining_date: date | None = None
+
+
 class OnboardingCreate(BaseModel):
     user_id: str
     checklist: list[dict[str, Any]] = Field(default_factory=list)

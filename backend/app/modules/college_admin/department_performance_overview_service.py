@@ -24,6 +24,7 @@ from app.modules.college_admin.identity_models import (
     InstitutionDepartment,
 )
 from app.modules.college_admin.integrations.operational_reader import OperationalDataReader
+from app.modules.college_admin.integrations.published_results_fallback import load_published_semester_marks
 from app.modules.college_admin.policy import require_college_tenant_scope
 from app.modules.college_admin.schemas import (
     AcademicTermSummary,
@@ -115,10 +116,7 @@ async def get_department_performance_overview(
     ay_label = academic_year_label or year
     sem_label = semester_label or semester
 
-    departments = await InstitutionDepartment.find(
-        Eq(InstitutionDepartment.tenant_id, tenant_id),
-        Eq(InstitutionDepartment.status, DepartmentStatus.ACTIVE),
-    ).to_list()
+    departments = await _reader.active_departments_for_dashboard(tenant_id)
     if campus_oid is not None:
         departments = [d for d in departments if campus_oid in d.campus_ids or not d.campus_ids]
 
@@ -180,6 +178,20 @@ async def get_department_performance_overview(
             if row.outcome == ExamSubjectResultOutcome.PASS:
                 pass_stats[key][0] += 1
             elif row.outcome == ExamSubjectResultOutcome.FAIL:
+                pass_stats[key][1] += 1
+    if not session_ids:
+        for mark in await load_published_semester_marks(
+            tenant_id,
+            academic_year_label=ay_label,
+            semester_label=sem_label,
+        ):
+            dept_id = user_dept.get(mark.student_user_id)
+            if dept_id is None:
+                continue
+            key = str(dept_id)
+            if (mark.pass_fail or "").lower() == "pass":
+                pass_stats[key][0] += 1
+            else:
                 pass_stats[key][1] += 1
 
     attendance_sessions = await AttendanceSession.find(

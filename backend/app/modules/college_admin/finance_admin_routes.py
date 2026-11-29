@@ -20,7 +20,10 @@ from app.modules.college_admin.finance_admin_schemas import (
     FeeStructureRead,
     FeeStructureUpsert,
     FinancialPeriodUpsert,
+    FinancialReportCreate,
+    ScholarshipProgramUpsert,
     OfflineCollectionCreate,
+    ReconciliationBatchCreate,
     ReconciliationConfirm,
     RefundDecision,
 )
@@ -30,6 +33,7 @@ from app.modules.college_admin.finance_admin_service import (
     assign_fee_assessments_bulk,
     assign_fee_assessments_group,
     create_fee_assessment,
+    create_scholarship_program,
     decide_refund,
     finance_report,
     list_transactions,
@@ -49,7 +53,9 @@ from app.modules.college_admin.student_fee_assign_page_service import get_studen
 from app.modules.college_admin.student_fee_management_page_service import get_student_fee_management_page
 from app.modules.college_admin.fee_structure_creation_page_service import get_fee_structure_creation_page
 from app.modules.college_admin.finance_dashboard_page_service import export_finance_dashboard_csv, get_finance_dashboard_page
+from app.modules.college_admin.offline_payment_record_page_service import get_offline_payment_record_page
 from app.modules.college_admin.finance_payments_pages_service import (
+    export_payment_transactions_csv,
     get_offline_payment_collection_page,
     get_online_payment_monitoring_page,
     get_payment_transactions_page,
@@ -68,6 +74,12 @@ from app.modules.college_admin.finance_settings_page_service import (
     get_finance_settings_page,
     save_finance_settings_page,
 )
+from app.modules.college_admin.finance_receipts_actions_service import (
+    bulk_generate_missing_receipts,
+    get_dues_reminders_confirm_page,
+    get_receipt_bulk_generate_page,
+    send_outstanding_dues_reminders,
+)
 from app.modules.college_admin.finance_receipts_dues_pages_service import (
     get_outstanding_dues_management_page,
     get_receipt_management_page,
@@ -80,15 +92,23 @@ from app.modules.college_admin.schemas import (
     FinanceSettingsPageRead,
     FinanceSettingsSave,
     OfflinePaymentCollectionPageRead,
+    OfflinePaymentRecordPageRead,
     OnlinePaymentMonitoringPageRead,
+    ConcessionCreatePageRead,
     ConcessionWaiverManagementPageRead,
+    DuesRemindersConfirmPageRead,
+    FinancialReportCreatePageRead,
     FinancialReportsPageRead,
     OutstandingDuesManagementPageRead,
+    ReconciliationBatchCreatePageRead,
     PaymentReconciliationPageRead,
     PaymentTransactionsPageRead,
+    ReceiptBulkGeneratePageRead,
     ReceiptManagementPageRead,
+    RefundCreatePageRead,
     RefundManagementPageRead,
     ScholarshipManagementPageRead,
+    ScholarshipProgramCreatePageRead,
     StudentFeeAssignPageRead,
     StudentFeeManagementPageRead,
 )
@@ -189,6 +209,48 @@ async def financial_reports_page_route(
     )
 
 
+@router.get("/reconciliation/batch/create/page", response_model=ApiResponse[ReconciliationBatchCreatePageRead])
+async def reconciliation_batch_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[ReconciliationBatchCreatePageRead]:
+    from app.modules.college_admin.finance_reconciliation_reports_create_service import get_reconciliation_batch_create_page
+
+    return success_response(await get_reconciliation_batch_create_page(scope), request_id=get_request_id())
+
+
+@router.post("/reconciliation/batches", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+async def reconciliation_batch_create_route(
+    payload: ReconciliationBatchCreate,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    from app.modules.college_admin.finance_reconciliation_reports_create_service import create_reconciliation_batch_college
+
+    return success_response(await create_reconciliation_batch_college(scope, payload), request_id=get_request_id())
+
+
+@router.get("/reports/financial/create/page", response_model=ApiResponse[FinancialReportCreatePageRead])
+async def financial_report_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[FinancialReportCreatePageRead]:
+    from app.modules.college_admin.finance_reconciliation_reports_create_service import get_financial_report_create_page
+
+    return success_response(await get_financial_report_create_page(scope), request_id=get_request_id())
+
+
+@router.post("/reports/financial", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+async def financial_report_create_route(
+    payload: FinancialReportCreate,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    from app.modules.college_admin.finance_reconciliation_reports_create_service import create_financial_report_college
+
+    return success_response(await create_financial_report_college(scope, payload), request_id=get_request_id())
+
+
 @router.get("/aid/scholarships/page", response_model=ApiResponse[ScholarshipManagementPageRead])
 async def scholarship_management_page_route(
     scope: Annotated[AccessScope, Depends(get_access_scope)],
@@ -201,6 +263,35 @@ async def scholarship_management_page_route(
     )
 
 
+@router.get("/aid/scholarships/program/create/page", response_model=ApiResponse[ScholarshipProgramCreatePageRead])
+async def scholarship_program_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[ScholarshipProgramCreatePageRead]:
+    from app.modules.college_admin.scholarship_program_create_page_service import get_scholarship_program_create_page
+
+    return success_response(await get_scholarship_program_create_page(scope), request_id=get_request_id())
+
+
+@router.post("/aid/scholarships/programs", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+async def scholarship_program_create_route(
+    payload: ScholarshipProgramUpsert,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    return success_response(await create_scholarship_program(scope, payload), request_id=get_request_id())
+
+
+@router.get("/aid/concessions/create/page", response_model=ApiResponse[ConcessionCreatePageRead])
+async def concession_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[ConcessionCreatePageRead]:
+    from app.modules.college_admin.finance_aid_create_page_service import get_concession_create_page
+
+    return success_response(await get_concession_create_page(scope), request_id=get_request_id())
+
+
 @router.get("/aid/concessions/page", response_model=ApiResponse[ConcessionWaiverManagementPageRead])
 async def concession_waiver_management_page_route(
     scope: Annotated[AccessScope, Depends(get_access_scope)],
@@ -211,6 +302,16 @@ async def concession_waiver_management_page_route(
         await get_concession_waiver_management_page(scope, page=page),
         request_id=get_request_id(),
     )
+
+
+@router.get("/aid/refunds/create/page", response_model=ApiResponse[RefundCreatePageRead])
+async def refund_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[RefundCreatePageRead]:
+    from app.modules.college_admin.finance_aid_create_page_service import get_refund_create_page
+
+    return success_response(await get_refund_create_page(scope), request_id=get_request_id())
 
 
 @router.get("/aid/refunds/page", response_model=ApiResponse[RefundManagementPageRead])
@@ -249,6 +350,38 @@ async def outstanding_dues_management_page_route(
     )
 
 
+@router.get("/receipts/bulk-generate/page", response_model=ApiResponse[ReceiptBulkGeneratePageRead])
+async def receipt_bulk_generate_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[ReceiptBulkGeneratePageRead]:
+    return success_response(await get_receipt_bulk_generate_page(scope), request_id=get_request_id())
+
+
+@router.post("/receipts/bulk-generate", response_model=ApiResponse[dict])
+async def receipt_bulk_generate_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    return success_response(await bulk_generate_missing_receipts(scope), request_id=get_request_id())
+
+
+@router.get("/dues/outstanding/reminders/page", response_model=ApiResponse[DuesRemindersConfirmPageRead])
+async def dues_reminders_confirm_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[DuesRemindersConfirmPageRead]:
+    return success_response(await get_dues_reminders_confirm_page(scope), request_id=get_request_id())
+
+
+@router.post("/dues/outstanding/send-reminders", response_model=ApiResponse[dict])
+async def outstanding_dues_send_reminders_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    return success_response(await send_outstanding_dues_reminders(scope), request_id=get_request_id())
+
+
 @router.get("/payments/online/page", response_model=ApiResponse[OnlinePaymentMonitoringPageRead])
 async def online_payment_monitoring_page_route(
     scope: Annotated[AccessScope, Depends(get_access_scope)],
@@ -281,6 +414,14 @@ async def offline_payment_collection_page_route(
     )
 
 
+@router.get("/payments/offline/record/page", response_model=ApiResponse[OfflinePaymentRecordPageRead])
+async def offline_payment_record_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[OfflinePaymentRecordPageRead]:
+    return success_response(await get_offline_payment_record_page(scope), request_id=get_request_id())
+
+
 @router.get("/payments/transactions/page", response_model=ApiResponse[PaymentTransactionsPageRead])
 async def payment_transactions_page_route(
     scope: Annotated[AccessScope, Depends(get_access_scope)],
@@ -301,6 +442,28 @@ async def payment_transactions_page_route(
             status=status,
         ),
         request_id=get_request_id(),
+    )
+
+
+@router.get("/payments/transactions/export")
+async def payment_transactions_export_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+    search: Annotated[str | None, Query()] = None,
+    month: Annotated[str | None, Query()] = None,
+    method: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+):
+    return PlainTextResponse(
+        content=await export_payment_transactions_csv(
+            scope,
+            search=search,
+            month=month,
+            method=method,
+            status=status,
+        ),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="payment-transactions.csv"'},
     )
 
 

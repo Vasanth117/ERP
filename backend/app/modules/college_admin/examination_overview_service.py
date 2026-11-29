@@ -202,7 +202,7 @@ async def get_examination_overview(
     focus = focus or _pick_focus_session(sessions, now=now)
 
     programmes = await AcademicProgramme.find(Eq(AcademicProgramme.tenant_id, tenant_id)).to_list()
-    prog_by_code = {(p.code or "").upper(): p for p in programmes}
+    prog_by_code = {(p.programme_code or "").upper(): p for p in programmes}
 
     timetable_alert: ExaminationTimetableAlert | None = None
     timetables = await ExamTimetable.find(Eq(ExamTimetable.tenant_id, tenant_id)).to_list()

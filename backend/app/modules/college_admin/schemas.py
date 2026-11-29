@@ -7930,6 +7930,37 @@ class HrRecruitmentSubNavItem(BaseModel):
     href: str
 
 
+class CollegeHrVacancyCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    job_title_label: str
+    job_title_placeholder: str
+    department_label: str
+    openings_label: str
+    employment_type_label: str
+    description_label: str
+    description_placeholder: str
+    closes_label: str
+    publish_label: str
+    submit_label: str
+    department_options: list[StudentAdminDashboardFilterOption]
+    employment_type_options: list[StudentAdminDashboardFilterOption]
+    default_employment_type: str
+    default_openings: int
+    default_publish_now: bool
+    generated_at: datetime
+
+
+class CollegeHrOnboardingCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    employee_label: str
+    joining_date_label: str
+    submit_label: str
+    employee_options: list["StudentFeeAssignStudentOption"]
+    generated_at: datetime
+
+
 class HrRecruitmentVacancyRow(BaseModel):
     opening_id: str
     position_label: str
@@ -9079,6 +9110,7 @@ class FinancePaymentGatewayItem(BaseModel):
 
 
 class FinanceOfflinePaymentTableRow(BaseModel):
+    transaction_id: str
     reference: str
     student_name: str
     method_label: str
@@ -9087,6 +9119,34 @@ class FinanceOfflinePaymentTableRow(BaseModel):
     status_label: str
     status_tone: str
     detail_href: str
+
+
+class OfflinePaymentRecordDemandOption(BaseModel):
+    demand_id: str
+    student_user_id: str
+    label: str
+    balance_amount: float
+    balance_label: str
+
+
+class OfflinePaymentRecordPageRead(BaseModel):
+    page_title: str
+    page_subtitle: str
+    student_label: str
+    demand_label: str
+    method_label: str
+    counter_label: str
+    amount_label: str
+    reference_label: str
+    reference_placeholder: str
+    submit_label: str
+    default_payment_method: str
+    default_counter_code: str
+    method_options: list[StudentAdminDashboardFilterOption]
+    counter_options: list[StudentAdminDashboardFilterOption]
+    student_options: list[StudentFeeAssignStudentOption]
+    demand_options: list[OfflinePaymentRecordDemandOption]
+    generated_at: datetime
 
 
 class OnlinePaymentMonitoringPageRead(BaseModel):
@@ -9148,6 +9208,7 @@ class PaymentTransactionsPageRead(BaseModel):
 
 
 class FinanceReceiptTableRow(BaseModel):
+    receipt_id: str
     receipt_label: str
     student_name: str
     invoice_label: str
@@ -9159,6 +9220,7 @@ class FinanceReceiptTableRow(BaseModel):
 
 
 class FinanceOutstandingDuesTableRow(BaseModel):
+    demand_id: str
     student_name: str
     invoice_label: str
     balance_label: str
@@ -9172,6 +9234,27 @@ class FinanceAgingBucketItem(BaseModel):
     amount_label: str
     progress_percent: int
     bar_tone: str
+
+
+class ReceiptBulkGeneratePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    eligible_count: int
+    eligible_amount_label: str
+    empty_message: str
+    submit_label: str
+    generated_at: datetime
+
+
+class DuesRemindersConfirmPageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    eligible_demands: int
+    eligible_students: int
+    total_balance_label: str
+    empty_message: str
+    submit_label: str
+    generated_at: datetime
 
 
 class ReceiptManagementPageRead(BaseModel):
@@ -9238,6 +9321,72 @@ class FinanceRefundTableRow(BaseModel):
     stage_label: str
     stage_tone: str
     detail_href: str
+
+
+class ScholarshipProgramCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    title_label: str
+    title_placeholder: str
+    code_label: str
+    code_placeholder: str
+    description_label: str
+    description_placeholder: str
+    academic_year_label: str
+    programme_filter_label: str
+    scholarship_type_label: str
+    funding_source_label: str
+    student_category_label: str
+    max_award_label: str
+    max_awards_label: str
+    application_start_label: str
+    application_deadline_label: str
+    status_label: str
+    applications_open_label: str
+    submit_label: str
+    academic_year_options: list[StudentAdminDashboardFilterOption]
+    programme_options: list[StudentAdminDashboardFilterOption]
+    scholarship_type_options: list[StudentAdminDashboardFilterOption]
+    funding_source_options: list[StudentAdminDashboardFilterOption]
+    student_category_options: list[StudentAdminDashboardFilterOption]
+    status_options: list[StudentAdminDashboardFilterOption]
+    default_academic_year: str
+    default_scholarship_type: str
+    default_funding_source: str
+    default_status: str
+    generated_at: datetime
+
+
+class ConcessionCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    student_label: str
+    title_label: str
+    title_placeholder: str
+    amount_label: str
+    percent_label: str
+    submit_label: str
+    student_options: list[StudentFeeAssignStudentOption]
+    generated_at: datetime
+
+
+class FinanceRefundTransactionOption(BaseModel):
+    transaction_id: str
+    student_user_id: str
+    label: str
+    amount: float
+
+
+class RefundCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    student_label: str
+    transaction_label: str
+    amount_label: str
+    submit_label: str
+    student_options: list[StudentFeeAssignStudentOption]
+    transaction_options: list[FinanceRefundTransactionOption]
+    generated_at: datetime
 
 
 class ScholarshipManagementPageRead(BaseModel):
@@ -9321,6 +9470,48 @@ class PaymentReconciliationPageRead(BaseModel):
     batch_rows: list[FinanceReconciliationBatchRow]
     showing_label: str
     pagination: PoliciesPagination
+    generated_at: datetime
+
+
+class ReconciliationBatchCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    period_select_label: str
+    period_name_label: str
+    period_name_placeholder: str
+    period_start_label: str
+    period_end_label: str
+    source_type_label: str
+    submit_label: str
+    period_options: list[StudentAdminDashboardFilterOption]
+    source_type_options: list[StudentAdminDashboardFilterOption]
+    default_period_id: str
+    default_period_label: str
+    default_period_start: date
+    default_period_end: date
+    default_source_type: str
+    new_period_option_value: str
+    generated_at: datetime
+
+
+class FinancialReportCreatePageRead(BaseModel):
+    modal_title: str
+    modal_subtitle: str
+    name_label: str
+    name_placeholder: str
+    template_label: str
+    period_label: str
+    period_placeholder: str
+    format_label: str
+    schedule_label: str
+    shared_label: str
+    submit_label: str
+    template_options: list[StudentAdminDashboardFilterOption]
+    format_options: list[StudentAdminDashboardFilterOption]
+    schedule_options: list[StudentAdminDashboardFilterOption]
+    default_template_key: str
+    default_period_label: str
+    default_schedule_key: str
     generated_at: datetime
 
 

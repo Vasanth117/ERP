@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { SearchIcon } from "@/components/icons/erp/generated/search";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   CollegeAdminTablePanel,
 } from "@/features/college-admin/components/ui/dashboard-panel-ui";
 import { QueryState } from "@/features/college-admin/components/ui/query-state";
+import { downloadPaymentTransactionsExport } from "@/features/college-admin/api/finance-payments";
 import { usePaymentTransactionsPage } from "@/features/college-admin/hooks/use-payment-transactions-page";
 import { cn } from "@/lib/utils";
 
@@ -43,12 +45,20 @@ function FilterSelect({
 }
 
 export function PaymentTransactionsDashboard() {
+  const searchParams = useSearchParams();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [month, setMonth] = useState("");
   const [method, setMethod] = useState("all");
   const [status, setStatus] = useState("all");
+
+  useEffect(() => {
+    const preset = searchParams.get("search");
+    if (preset && !search) {
+      setSearch(preset);
+    }
+  }, [search, searchParams]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -73,15 +83,18 @@ export function PaymentTransactionsDashboard() {
     }
   }, [data?.selected_month, month]);
 
+  const [exporting, setExporting] = useState(false);
+
   const handleExport = () => {
-    if (!data?.transaction_rows.length) return;
-    const blob = new Blob([JSON.stringify(data.transaction_rows, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "payment-transactions.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    void downloadPaymentTransactionsExport({
+      search: debouncedSearch || undefined,
+      month: month || undefined,
+      method: method === "all" ? undefined : method,
+      status: status === "all" ? undefined : status,
+    })
+      .catch(() => undefined)
+      .finally(() => setExporting(false));
   };
 
   return (
@@ -101,7 +114,7 @@ export function PaymentTransactionsDashboard() {
           type="button"
           className="h-9 gap-1.5 bg-[#245dd8] text-xs font-medium hover:bg-[#1f4fb8]"
           onClick={handleExport}
-          disabled={isLoading || !data?.transaction_rows.length}
+          disabled={isLoading || exporting}
         >
           <CollegeAdminDownload className="size-3.5" aria-hidden />
           {data?.export_label ?? "Export"}

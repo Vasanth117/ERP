@@ -86,7 +86,7 @@ export function FinanceCreationFlowProvider({ children }: { children: ReactNode 
   useEffect(() => {
     const create = searchParams.get("create");
     if (create !== "1" || isModalOpen) return;
-    if (!pathname.includes("/college-admin/finance/")) return;
+    if (!pathname.includes("/college-admin/finance/fee-structure-management")) return;
 
     openCreation({ stepIndex: 0 });
     const params = new URLSearchParams(searchParams.toString());

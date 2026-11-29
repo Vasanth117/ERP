@@ -13,6 +13,7 @@ import { isCollegeAdminNavItemActive } from "@/features/college-admin/config/col
 import { collegeAdminNavGroups } from "@/features/college-admin/config/navigation";
 import { BenchlogoNameIcon } from "@/components/icons/erp/generated/benchlogo_name";
 import { useCollegeAdminDemoMode } from "@/features/college-admin/context/college-admin-demo-mode-context";
+import { useInstitutionBrandingLogoUrl } from "@/features/college-admin/hooks/use-institution-branding-logo";
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,33 @@ function formatRoleLabel(role: string | undefined): string {
 const NAV_ROW =
   "flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] text-[14px] leading-5 tracking-[-0.01em] transition-colors";
 const NAV_ICON_SLOT = "flex size-5 shrink-0 items-center justify-center";
+
+function SidebarProfileAvatar({
+  displayName,
+  photoRef,
+  className,
+}: {
+  displayName: string;
+  photoRef: string | null | undefined;
+  className?: string;
+}) {
+  const photoUrl = useInstitutionBrandingLogoUrl(photoRef);
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eef4ff] text-[12px] font-semibold text-[#245dd8]",
+        className,
+      )}
+    >
+      {photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- authenticated blob URL from LMS storage
+        <img src={photoUrl} alt="" className="size-full object-cover" />
+      ) : (
+        initials(displayName)
+      )}
+    </div>
+  );
+}
 
 function SidebarToggle({
   checked,
@@ -82,6 +110,7 @@ export function CollegeAdminSidebar() {
 
   const displayName = user?.full_name ?? user?.email ?? "College Admin";
   const roleLabel = formatRoleLabel(user?.role);
+  const profilePhotoRef = user?.profile_photo_ref ?? null;
 
   useEffect(() => {
     try {
@@ -314,10 +343,14 @@ export function CollegeAdminSidebar() {
             <button
               type="button"
               title={displayName}
-              className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-[#eef4ff] text-[13px] font-semibold text-[#245dd8]"
+              className="flex size-10 items-center justify-center"
               onClick={() => setProfileOpen((v) => !v)}
             >
-              {initials(displayName)}
+              <SidebarProfileAvatar
+                displayName={displayName}
+                photoRef={profilePhotoRef}
+                className="size-10 text-[13px]"
+              />
             </button>
             {profileOpen ? (
               <div className="absolute bottom-2 left-[calc(100%+8px)] z-50 w-52 rounded-xl border border-[#e8ecf2] bg-white p-2 shadow-lg">
@@ -349,9 +382,11 @@ export function CollegeAdminSidebar() {
               className="mt-2 flex w-full items-center gap-3 rounded-xl border border-[#e8ecf2] bg-white p-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-[#f8fafc]"
               onClick={() => setProfileOpen((v) => !v)}
             >
-              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eef4ff] text-[12px] font-semibold text-[#245dd8]">
-                {initials(displayName)}
-              </div>
+              <SidebarProfileAvatar
+                displayName={displayName}
+                photoRef={profilePhotoRef}
+                className="size-10"
+              />
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block truncate text-[14px] font-semibold text-[#111827]">
                   {displayName}

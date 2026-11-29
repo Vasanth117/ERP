@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { HrOnboardingCreateModal } from "@/features/college-admin/components/hr/hr-onboarding-create-modal";
 import { QueryState } from "@/features/college-admin/components/ui/query-state";
 import { HrRecruitmentSubNav } from "@/features/college-admin/components/hr/hr-recruitment-sub-nav";
 import { useHrEmployeeOnboardingPage } from "@/features/college-admin/hooks/use-hr-recruitment";
@@ -116,7 +119,7 @@ function mergeView(data: HrEmployeeOnboardingPage | undefined) {
     page_title: data?.page_title ?? "Employee Onboarding",
     page_subtitle: data?.page_subtitle ?? "Joining checklists for new employees",
     new_onboarding_label: data?.new_onboarding_label ?? "New onboarding",
-    new_onboarding_href: data?.new_onboarding_href ?? "/college-admin/hr/employee-onboarding?create=1",
+    new_onboarding_href: data?.new_onboarding_href ?? "/college-admin/hr/employee-onboarding?onboarding=1",
     sub_nav: data?.sub_nav?.length ? data.sub_nav : DEFAULT_SUB_NAV,
     onboarding_section_title: data?.onboarding_section_title ?? "Onboarding",
     table_headers: data?.table_headers?.length ? data.table_headers : TABLE_HEADERS,
@@ -128,11 +131,35 @@ function mergeView(data: HrEmployeeOnboardingPage | undefined) {
   };
 }
 
+function NewOnboardingButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={className}>
+      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={label} />
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function EmployeeOnboardingDashboard() {
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const queryParams = useMemo(() => ({ page, page_size: 4 }), [page]);
   const { data, isLoading, isError, error, refetch, isFetching } = useHrEmployeeOnboardingPage(queryParams);
   const view = mergeView(data);
+
+  const onboardingLabel = view.new_onboarding_label;
+  const openCreate = useCallback(() => setCreateOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("onboarding") !== "1" || createOpen) return;
+    openCreate();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("onboarding");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [createOpen, openCreate, pathname, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="160:8204">
@@ -143,12 +170,7 @@ export function EmployeeOnboardingDashboard() {
           <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#111827]">{view.page_title}</h2>
           <p className="mt-1 text-[14px] text-[#6b7280]">{view.page_subtitle}</p>
         </div>
-        <Link
-          href={view.new_onboarding_href}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#245dd8] px-4 text-xs font-medium text-white hover:bg-[#1f4fb8]"
-        >
-          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={view.new_onboarding_label} />
-        </Link>
+        <NewOnboardingButton label={onboardingLabel} onClick={openCreate} className="shrink-0" />
       </div>
 
       {isLoading || isFetching ? (
@@ -208,7 +230,10 @@ export function EmployeeOnboardingDashboard() {
                   ) : (
                     <tr>
                       <td colSpan={view.table_headers.length} className="px-5 py-10 text-center text-sm text-[#9ca3af]">
-                        No onboarding records yet. Start onboarding when a new hire is confirmed.
+                        <p>No onboarding records yet. Start onboarding when a new hire is confirmed.</p>
+                        <div className="mt-4 flex justify-center">
+                          <NewOnboardingButton label={onboardingLabel} onClick={openCreate} />
+                        </div>
                       </td>
                     </tr>
                   )}
@@ -227,6 +252,8 @@ export function EmployeeOnboardingDashboard() {
           </footer>
         </>
       ) : null}
+
+      <HrOnboardingCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

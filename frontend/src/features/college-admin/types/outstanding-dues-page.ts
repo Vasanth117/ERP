@@ -9,6 +9,7 @@ export type OutstandingDuesManagementPageQuery = {
 };
 
 export type FinanceOutstandingDuesTableRow = {
+  demand_id: string;
   student_name: string;
   invoice_label: string;
   balance_label: string;

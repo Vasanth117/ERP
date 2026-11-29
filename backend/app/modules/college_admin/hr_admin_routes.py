@@ -12,6 +12,8 @@ from app.common.schemas import Page, Pagination
 from app.modules.auth.models import User
 from app.modules.college_admin.deps import college_admin_user
 from app.modules.college_admin.hr_admin_schemas import (
+    CollegeHrOnboardingStart,
+    CollegeHrVacancyCreate,
     HrPolicyRead,
     HrPolicyUpsert,
     LeaveDecision,
@@ -62,6 +64,8 @@ from app.modules.college_admin.hr_admin_service import (
     workforce_statistics,
 )
 from app.modules.college_admin.schemas import (
+    CollegeHrOnboardingCreatePageRead,
+    CollegeHrVacancyCreatePageRead,
     EmployeeDirectoryPageRead,
     HrDashboardPageRead,
     HrEmployeeAttendancePageRead,
@@ -120,6 +124,48 @@ async def hr_employee_onboarding_page_route(
         await get_hr_employee_onboarding_page(scope, page=page, page_size=page_size),
         request_id=get_request_id(),
     )
+
+
+@router.get("/recruitment/vacancy/create/page", response_model=ApiResponse[CollegeHrVacancyCreatePageRead])
+async def hr_vacancy_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[CollegeHrVacancyCreatePageRead]:
+    from app.modules.college_admin.hr_recruitment_create_service import get_hr_vacancy_create_page
+
+    return success_response(await get_hr_vacancy_create_page(scope), request_id=get_request_id())
+
+
+@router.post("/recruitment/vacancies", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+async def hr_vacancy_create_route(
+    payload: CollegeHrVacancyCreate,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    from app.modules.college_admin.hr_recruitment_create_service import create_college_hr_vacancy
+
+    return success_response(await create_college_hr_vacancy(scope, payload), request_id=get_request_id())
+
+
+@router.get("/onboarding/create/page", response_model=ApiResponse[CollegeHrOnboardingCreatePageRead])
+async def hr_onboarding_create_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[CollegeHrOnboardingCreatePageRead]:
+    from app.modules.college_admin.hr_recruitment_create_service import get_hr_onboarding_create_page
+
+    return success_response(await get_hr_onboarding_create_page(scope), request_id=get_request_id())
+
+
+@router.post("/onboarding/start", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+async def hr_onboarding_start_route(
+    payload: CollegeHrOnboardingStart,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    _: Annotated[User, Depends(college_admin_user)],
+) -> ApiResponse[dict]:
+    from app.modules.college_admin.hr_recruitment_create_service import create_college_hr_onboarding
+
+    return success_response(await create_college_hr_onboarding(scope, payload), request_id=get_request_id())
 
 
 @router.get("/attendance/page", response_model=ApiResponse[HrEmployeeAttendancePageRead])

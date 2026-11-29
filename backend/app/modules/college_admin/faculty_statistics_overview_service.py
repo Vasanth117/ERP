@@ -222,10 +222,7 @@ async def get_faculty_statistics_overview(
     inst_settings = await InstitutionSettings.find_one(Eq(InstitutionSettings.tenant_id, tenant_id))
     ratio_max, ratio_label = _ratio_norm_from_settings(inst_settings)
 
-    departments = await InstitutionDepartment.find(
-        Eq(InstitutionDepartment.tenant_id, tenant_id),
-        Eq(InstitutionDepartment.status, DepartmentStatus.ACTIVE),
-    ).to_list()
+    departments = await _reader.active_departments_for_dashboard(tenant_id)
     dept_by_id = {d.id: d for d in departments}
 
     campus_dept_ids: set[PydanticObjectId] | None = None

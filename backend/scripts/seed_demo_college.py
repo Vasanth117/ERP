@@ -1,4 +1,4 @@
-"""Seed the full SVIET demo college (CLI — run from backend directory)."""
+"""Seed the full GHIT demo college (CLI — run from backend directory)."""
 
 import argparse
 import asyncio
@@ -32,7 +32,7 @@ async def _run(reset: bool, students: int | None, faculty: int | None, profile: 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed the SVIET showcase demo college")
+    parser = argparse.ArgumentParser(description="Seed the GHIT showcase demo college")
     parser.add_argument("--reset", action="store_true", help="Purge and rebuild the demo tenant")
     parser.add_argument(
         "--profile",

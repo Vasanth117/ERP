@@ -356,6 +356,7 @@ def authorize_finance_reconciliation_manage(scope: AccessScope) -> None:
     if (
         Permission.FINANCE_RECONCILIATION_MANAGE in scope.effective_permissions
         or Permission.FINANCE_ADMIN_RECONCILE in scope.effective_permissions
+        or Permission.FINANCE_ADMIN_MANAGE in scope.effective_permissions
     ):
         return
     authorize(scope, Permission.FINANCE_RECONCILIATION_MANAGE)

@@ -207,10 +207,7 @@ async def get_attendance_overview(
     inst_settings = await InstitutionSettings.find_one(Eq(InstitutionSettings.tenant_id, tenant_id))
     target_pct, minimum_pct, detention_pct = _policy_thresholds(inst_settings, rules)
 
-    departments = await InstitutionDepartment.find(
-        Eq(InstitutionDepartment.tenant_id, tenant_id),
-        Eq(InstitutionDepartment.status, DepartmentStatus.ACTIVE),
-    ).to_list()
+    departments = await _reader.active_departments_for_dashboard(tenant_id)
     if dept_oid:
         departments = [d for d in departments if d.id == dept_oid]
     campus_dept_ids: set[PydanticObjectId] | None = None

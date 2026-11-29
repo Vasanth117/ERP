@@ -206,8 +206,10 @@ export const collegeAdminQueryKeys = {
     [...collegeAdminQueryKeys.all, "hr-employee-management-page", params ?? {}] as const,
   hrRecruitmentManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "hr-recruitment-management-page", params ?? {}] as const,
+  hrVacancyCreatePage: () => [...collegeAdminQueryKeys.all, "hr-vacancy-create-page"] as const,
   hrEmployeeOnboardingPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "hr-employee-onboarding-page", params ?? {}] as const,
+  hrOnboardingCreatePage: () => [...collegeAdminQueryKeys.all, "hr-onboarding-create-page"] as const,
   hrEmployeeAttendancePage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "hr-employee-attendance-page", params ?? {}] as const,
   hrLeaveManagementPage: (params?: Record<string, string | number | undefined>) =>
@@ -239,22 +241,31 @@ export const collegeAdminQueryKeys = {
     [...collegeAdminQueryKeys.all, "online-payment-monitoring-page", params ?? {}] as const,
   offlinePaymentCollectionPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "offline-payment-collection-page", params ?? {}] as const,
+  offlinePaymentRecordPage: () => [...collegeAdminQueryKeys.all, "offline-payment-record-page"] as const,
   paymentTransactionsPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "payment-transactions-page", params ?? {}] as const,
   receiptManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "receipt-management-page", params ?? {}] as const,
+  receiptBulkGeneratePage: () => [...collegeAdminQueryKeys.all, "receipt-bulk-generate-page"] as const,
   outstandingDuesManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "outstanding-dues-management-page", params ?? {}] as const,
+  duesRemindersConfirmPage: () => [...collegeAdminQueryKeys.all, "dues-reminders-confirm-page"] as const,
   scholarshipManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "scholarship-management-page", params ?? {}] as const,
+  scholarshipProgramCreatePage: () => [...collegeAdminQueryKeys.all, "scholarship-program-create-page"] as const,
+  concessionCreatePage: () => [...collegeAdminQueryKeys.all, "concession-create-page"] as const,
+  refundCreatePage: () => [...collegeAdminQueryKeys.all, "refund-create-page"] as const,
   feeConcessionWaiverManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "fee-concession-waiver-management-page", params ?? {}] as const,
   refundManagementPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "refund-management-page", params ?? {}] as const,
   paymentReconciliationPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "payment-reconciliation-page", params ?? {}] as const,
+  reconciliationBatchCreatePage: () =>
+    [...collegeAdminQueryKeys.all, "reconciliation-batch-create-page"] as const,
   financialReportsPage: (params?: Record<string, string | number | undefined>) =>
     [...collegeAdminQueryKeys.all, "financial-reports-page", params ?? {}] as const,
+  financialReportCreatePage: () => [...collegeAdminQueryKeys.all, "financial-report-create-page"] as const,
   financeSettingsPage: () => [...collegeAdminQueryKeys.all, "finance-settings-page"] as const,
   pendingApprovalsOverview: (params?: Record<string, string | undefined>) =>
     [...collegeAdminQueryKeys.all, "pending-approvals-overview", params ?? {}] as const,

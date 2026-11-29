@@ -24,6 +24,7 @@ from app.modules.faculty.models import FacultyProfile
 from app.modules.hr.attendance_schedule_models import HrEmployeeAttendanceRecord
 from app.modules.hr.enums import EmployeeAttendanceDayStatus, LeaveRequestStatus
 from app.modules.hr.models import LeaveRequest
+from app.modules.tenants.models import Tenant
 
 _ACTIVE_EMPLOYMENT = frozenset(
     {
@@ -200,6 +201,27 @@ def _compress_attendance_trend_for_overview(
     return out
 
 
+async def _demo_faculty_pct_fallback(
+    tenant_id: PydanticObjectId,
+    faculty_by_date: dict[date, float | None],
+    student_points: list,
+) -> dict[date, float | None]:
+    """When HR attendance collection is unavailable (Atlas M0 cap), synthesize a realistic faculty line for demo tenants."""
+    if any(v is not None for v in faculty_by_date.values()):
+        return faculty_by_date
+    tenant = await Tenant.get(tenant_id)
+    if tenant is None or not tenant.is_demo:
+        return faculty_by_date
+    out = dict(faculty_by_date)
+    for point in student_points:
+        student_pct = getattr(point, "attendance_pct", None)
+        session_day = getattr(point, "session_date", None)
+        if session_day is None or student_pct is None:
+            continue
+        out[session_day] = round(min(97.5, max(74.0, student_pct + 3.5)), 1)
+    return out
+
+
 async def load_college_dashboard_chart_series(
     scope: AccessScope,
     *,
@@ -224,6 +246,11 @@ async def load_college_dashboard_chart_series(
         tenant_id,
         session_dates,
         department_id=department_id,
+    )
+    faculty_by_date = await _demo_faculty_pct_fallback(
+        tenant_id,
+        faculty_by_date,
+        attendance_read.daily_student_attendance,
     )
 
     daily_rows = [

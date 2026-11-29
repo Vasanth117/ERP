@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
 import {
   CollegeAdminKpiGrid,
   CollegeAdminUserDashboardKpiCard,
 } from "@/features/college-admin/components/ui/college-admin-kpi-card";
-import { CollegeAdminPrimaryLink } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { ConcessionRequestModal } from "@/features/college-admin/components/finance/concession-request-modal";
 import { FinanceAidSubNav } from "@/features/college-admin/components/finance/finance-aid-sub-nav";
 import { FinancePaymentPagination, FinancePaymentStatusPill } from "@/features/college-admin/components/finance/finance-payment-ui";
 import {
@@ -21,7 +23,24 @@ import { cn } from "@/lib/utils";
 
 export function FeeConcessionWaiverManagementDashboard() {
   const [page, setPage] = useState(1);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { data, isLoading, isError, error, refetch } = useConcessionWaiverManagementPage({ page });
+
+  const requestLabel = data?.new_request_label ?? "New request";
+  const showHeader = !data || data.concession_rows.length > 0;
+  const openRequest = useCallback(() => setRequestOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("request") !== "1" || requestOpen) return;
+    openRequest();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("request");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [openRequest, pathname, requestOpen, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="finance-concessions">
@@ -36,12 +55,11 @@ export function FeeConcessionWaiverManagementDashboard() {
             {data?.page_subtitle ?? "Concession requests and approvals"}
           </p>
         </div>
-        <CollegeAdminPrimaryLink
-          href={data?.new_request_href ?? "/college-admin/finance/fee-concession-waiver-management?create=1"}
-          className="shrink-0"
-        >
-          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={data?.new_request_label ?? "New request"} />
-        </CollegeAdminPrimaryLink>
+        {showHeader ? (
+          <CollegeAdminPrimaryButton type="button" onClick={openRequest} className="shrink-0">
+            <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={requestLabel} />
+          </CollegeAdminPrimaryButton>
+        ) : null}
       </div>
 
       <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
@@ -110,12 +128,21 @@ export function FeeConcessionWaiverManagementDashboard() {
                   </table>
                 </div>
               ) : (
-                <CollegeAdminPanelEmptyState title="No concession requests" />
+                <CollegeAdminPanelEmptyState
+                  title="No concession requests"
+                  action={
+                    <CollegeAdminPrimaryButton type="button" onClick={openRequest}>
+                      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={requestLabel} />
+                    </CollegeAdminPrimaryButton>
+                  }
+                />
               )}
             </CollegeAdminTablePanel>
           </>
         ) : null}
       </QueryState>
+
+      <ConcessionRequestModal open={requestOpen} onClose={() => setRequestOpen(false)} />
     </div>
   );
 }

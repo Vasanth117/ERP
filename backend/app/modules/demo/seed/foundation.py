@@ -82,11 +82,11 @@ async def seed_foundation(*, student_target: int, reset: bool) -> DemoSeedContex
             timezone="Asia/Kolkata",
             locale="en-IN",
             address=InstitutionAddress(
-                line1="SVIET Campus, Chennai–Bangalore Highway",
-                city="Vellore",
+                line1="GHIT Main Campus, Avinashi Road",
+                city="Coimbatore",
                 state="Tamil Nadu",
                 country="India",
-                postal_code="632001",
+                postal_code="641006",
             ),
         )
         await tenant.insert()
@@ -214,6 +214,8 @@ async def seed_foundation(*, student_target: int, reset: bool) -> DemoSeedContex
                     "library",
                     "hostel",
                     "parents",
+                    "transport",
+                    "communication",
                 ],
                 "timezone": "Asia/Kolkata",
                 "demo_student_quota": student_target,
@@ -224,7 +226,7 @@ async def seed_foundation(*, student_target: int, reset: bool) -> DemoSeedContex
     if await InstitutionBranding.find_one(Eq(InstitutionBranding.tenant_id, tenant.id)) is None:
         await InstitutionBranding(
             tenant_id=tenant.id,
-            display_name="SVIET",
+            display_name="GHIT",
             primary_color="#1E3A8A",
             secondary_color="#F59E0B",
             theme={"accent": "#F59E0B", "surface": "#F8FAFC"},

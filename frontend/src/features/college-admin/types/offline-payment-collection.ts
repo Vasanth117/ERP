@@ -9,6 +9,7 @@ export type OfflinePaymentCollectionPageQuery = {
 };
 
 export type FinanceOfflinePaymentTableRow = {
+  transaction_id: string;
   reference: string;
   student_name: string;
   method_label: string;

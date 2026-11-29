@@ -16,6 +16,7 @@ from app.modules.accounts_finance.money import round_money
 from app.modules.accounts_finance.phase4_models import PaymentReceiptDocumentHistory
 from app.modules.auth.models import User
 from app.modules.college_admin.finance_overview_service import _verified_payment
+from app.modules.college_admin.finance_payment_page_shared import payment_receipt_detail_href
 from app.modules.college_admin.finance_receipts_page_shared import (
     current_month_start,
     format_count,
@@ -31,6 +32,7 @@ from app.modules.college_admin.finance_receipts_page_shared import (
     showing_slice,
 )
 from app.modules.college_admin.policy import require_college_tenant_scope
+from app.modules.college_admin.student_admin_models import StudentRecord
 from app.modules.college_admin.schemas import (
     FinanceAgingBucketItem,
     FinanceOutstandingDuesTableRow,
@@ -159,6 +161,7 @@ async def get_receipt_management_page(scope: AccessScope, *, page: int = 1) -> R
         inv = invoice_by_id.get(receipt.invoice_id or "")
         table_rows.append(
             FinanceReceiptTableRow(
+                receipt_id=receipt.receipt_id,
                 receipt_label=receipt_label(receipt),
                 student_name=user_names.get(receipt.student_user_id, "—"),
                 invoice_label=invoice_label_for_receipt(receipt.invoice_id, inv),
@@ -166,7 +169,10 @@ async def get_receipt_management_page(scope: AccessScope, *, page: int = 1) -> R
                 date_label=receipt_date_label(receipt.issued_at),
                 status_label=status_label,
                 status_tone=status_tone,
-                detail_href="/college-admin/finance/receipt-management",
+                detail_href=payment_receipt_detail_href(
+                    receipt_id=receipt.receipt_id,
+                    transaction_id=receipt.transaction_id,
+                ),
             )
         )
 
@@ -320,6 +326,11 @@ async def get_outstanding_dues_management_page(
     user_ids = {row[0].student_user_id for row in page_slice}
     users = await User.find(In(User.id, list(user_ids))).to_list() if user_ids else []
     user_names = {u.id: (u.full_name or "—").strip() or "—" for u in users}
+    records = await StudentRecord.find(
+        Eq(StudentRecord.tenant_id, tenant_id),
+        In(StudentRecord.user_id, list(user_ids)),
+    ).to_list() if user_ids else []
+    record_by_user = {r.user_id: r for r in records}
 
     def _invoice_label(inv: StudentFeeInvoice | None, demand: StudentFeeDemand) -> str:
         if inv:
@@ -330,13 +341,21 @@ async def get_outstanding_dues_management_page(
     table_rows: list[FinanceOutstandingDuesTableRow] = []
     for demand, balance, days_overdue, inv in page_slice:
         overdue_label = f"{days_overdue} days" if days_overdue > 0 else "—"
+        record = record_by_user.get(demand.student_user_id)
+        if record:
+            detail_href = f"/college-admin/students/student-details?id={record.id}"
+        else:
+            detail_href = (
+                f"/college-admin/finance/fee-demand-invoice-management?search={demand.demand_id}"
+            )
         table_rows.append(
             FinanceOutstandingDuesTableRow(
+                demand_id=demand.demand_id,
                 student_name=user_names.get(demand.student_user_id, "—"),
                 invoice_label=_invoice_label(inv, demand),
                 balance_label=format_inr(balance),
                 overdue_label=overdue_label,
-                detail_href="/college-admin/finance/outstanding-dues-management",
+                detail_href=detail_href,
             )
         )
 

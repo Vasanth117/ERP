@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { InfoIcon } from "@/components/icons/erp/generated/info";
 import {
   CollegeAdminKpiGrid,
   CollegeAdminUserDashboardKpiCard,
 } from "@/features/college-admin/components/ui/college-admin-kpi-card";
-import { CollegeAdminPrimaryLink } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
 import { FinancePaymentPagination } from "@/features/college-admin/components/finance/finance-payment-ui";
 import { FinanceReceiptsSubNav } from "@/features/college-admin/components/finance/finance-receipts-sub-nav";
+import { DuesRemindersModal } from "@/features/college-admin/components/finance/dues-reminders-modal";
 import { CollegeAdminPanelEmptyState } from "@/features/college-admin/components/ui/dashboard-panel-ui";
 import { QueryState } from "@/features/college-admin/components/ui/query-state";
 import { useOutstandingDuesManagementPage } from "@/features/college-admin/hooks/use-outstanding-dues-management";
@@ -23,12 +25,35 @@ const AGING_BAR: Record<string, string> = {
   error: "bg-[#dc2626]",
 };
 
+function SendRemindersButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={cn("gap-1.5", className)}>
+      <InfoIcon className="size-3.5" aria-hidden />
+      {label}
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function OutstandingDuesManagementDashboard() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [page, setPage] = useState(1);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const { data, isLoading, isError, error, refetch } = useOutstandingDuesManagementPage({ page });
 
-  const remindersHref =
-    data?.send_reminders_href ?? "/college-admin/finance/outstanding-dues-management?reminders=1";
+  const remindersLabel = data?.send_reminders_label ?? "Send reminders";
+  const showHeaderReminders = !data || data.dues_rows.length > 0;
+  const openReminders = useCallback(() => setRemindersOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("reminders") !== "1" || remindersOpen) return;
+    openReminders();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("reminders");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [openReminders, pathname, remindersOpen, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="finance-outstanding-dues">
@@ -43,10 +68,9 @@ export function OutstandingDuesManagementDashboard() {
             {data?.page_subtitle ?? "Overdue invoices and follow-up"}
           </p>
         </div>
-        <CollegeAdminPrimaryLink href={remindersHref} className="shrink-0 gap-1.5">
-          <InfoIcon className="size-3.5" aria-hidden />
-          {data?.send_reminders_label ?? "Send reminders"}
-        </CollegeAdminPrimaryLink>
+        {showHeaderReminders ? (
+          <SendRemindersButton label={remindersLabel} onClick={openReminders} className="shrink-0" />
+        ) : null}
       </div>
 
       <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
@@ -84,7 +108,7 @@ export function OutstandingDuesManagementDashboard() {
                       </thead>
                       <tbody className="divide-y divide-[#f1f5f9]">
                         {data.dues_rows.map((row) => (
-                          <tr key={`${row.student_name}-${row.invoice_label}`} className="hover:bg-[#f9fafb]">
+                          <tr key={row.demand_id} className="hover:bg-[#f9fafb]">
                             <td className="pl-5 py-3 pr-3 font-medium text-[#111827]">
                               <Link href={row.detail_href} className="hover:text-[#245dd8]">
                                 {row.student_name}
@@ -135,6 +159,8 @@ export function OutstandingDuesManagementDashboard() {
           </>
         ) : null}
       </QueryState>
+
+      <DuesRemindersModal open={remindersOpen} onClose={() => setRemindersOpen(false)} />
     </div>
   );
 }

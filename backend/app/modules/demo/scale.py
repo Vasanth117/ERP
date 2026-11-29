@@ -11,33 +11,46 @@ class DemoScaleProfile:
     non_faculty_staff: int
     admission_applications: int
     library_catalog_titles: int
-    generator_version: str = "2.0.0"
+    hostel_rooms: int
+    transport_vehicles: int
+    parent_accounts: int
+    copies_per_title: int = 3
+    generator_version: str = "3.0.0"
 
 
 DEMO_SCALE_PROFILES: dict[str, DemoScaleProfile] = {
     "quick": DemoScaleProfile(
         name="quick",
         students=2_400,
-        faculty=820,
-        non_faculty_staff=140,
-        admission_applications=500,
-        library_catalog_titles=200,
+        faculty=520,
+        non_faculty_staff=500,
+        admission_applications=800,
+        library_catalog_titles=500,
+        hostel_rooms=180,
+        transport_vehicles=24,
+        parent_accounts=900,
     ),
     "standard": DemoScaleProfile(
         name="standard",
         students=6_000,
         faculty=550,
-        non_faculty_staff=350,
+        non_faculty_staff=550,
         admission_applications=2_000,
-        library_catalog_titles=1_000,
+        library_catalog_titles=2_000,
+        hostel_rooms=400,
+        transport_vehicles=36,
+        parent_accounts=1_800,
     ),
     "enterprise": DemoScaleProfile(
         name="enterprise",
         students=12_000,
         faculty=650,
-        non_faculty_staff=400,
+        non_faculty_staff=550,
         admission_applications=4_000,
         library_catalog_titles=5_000,
+        hostel_rooms=800,
+        transport_vehicles=48,
+        parent_accounts=2_500,
     ),
 }
 

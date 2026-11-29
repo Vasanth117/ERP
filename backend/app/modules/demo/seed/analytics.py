@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from random import Random
 
 from beanie import PydanticObjectId
-from beanie.odm.operators.find.comparison import Eq
+from beanie.odm.operators.find.comparison import Eq, In
 
 from app.common.roles import Role
 from app.common.time import utcnow
@@ -28,7 +29,9 @@ from app.modules.demo.constants import (
     DEPARTMENTS,
 )
 from app.modules.demo.seed.context import DemoSeedContext
-from app.modules.faculty.models import FacultyProfile
+from app.modules.demo.seed.people_bulk import _FIRST_NAMES, _LAST_NAMES
+from app.modules.demo.seed.util import chunked_insert, fake_phone
+from app.modules.faculty.models import FacultyProfile, QualificationRecord
 from app.modules.finance.finance_enums import FeeDemandStatus, PaymentTransactionStatus
 from app.modules.finance.finance_models import PaymentTransaction, StudentFeeDemand
 from app.modules.hr.enums import LeaveRequestStatus
@@ -43,14 +46,16 @@ _DESIGNATIONS = (
     "Lecturer",
 )
 _STAFF_ROLES = (Role.HR_STAFF, Role.ACCOUNTS_STAFF, Role.FINANCE_STAFF, Role.EXAMINATION_CELL, Role.LIBRARIAN)
-_CHUNK = 400
-
-
-async def _chunked_insert(model, docs: list) -> None:
-    for offset in range(0, len(docs), _CHUNK):
-        batch = docs[offset : offset + _CHUNK]
-        if batch:
-            await model.insert_many(batch)
+_STAFF_TITLES = (
+    "Administrative Officer",
+    "Technical Officer",
+    "Office Assistant",
+    "Lab Technician",
+    "IT Support Engineer",
+    "Accounts Executive",
+    "HR Executive",
+    "Security Supervisor",
+)
 
 
 async def _ensure_faculty_profiles(ctx: DemoSeedContext) -> None:
@@ -79,9 +84,22 @@ async def _ensure_faculty_profiles(ctx: DemoSeedContext) -> None:
                 department_id=user.department_id,
                 specialization=f"{dept_codes[i % len(dept_codes)]} core subjects",
                 office_location=f"Block-{dept_codes[i % len(dept_codes)]}-{_RNG.randint(101, 420)}",
+                contact_phone=fake_phone(8000 + i),
+                qualifications=[
+                    QualificationRecord(
+                        degree="Ph.D",
+                        institution="Grand Horizon Institute of Technology (demo)",
+                        year=2008 + (i % 12),
+                    ),
+                    QualificationRecord(
+                        degree="M.E",
+                        institution="Fictional State Technical University (demo)",
+                        year=2004 + (i % 10),
+                    ),
+                ],
             )
         )
-    await _chunked_insert(FacultyProfile, docs)
+    await chunked_insert(FacultyProfile, docs)
 
 
 async def _ensure_non_faculty_employees(ctx: DemoSeedContext, *, target: int) -> None:
@@ -116,37 +134,49 @@ async def _ensure_non_faculty_employees(ctx: DemoSeedContext, *, target: int) ->
             )
         )
 
-    staff_users: list[User] = []
-    for i in range(target):
-        email = f"staff{i+1:05d}@{DEMO_EMAIL_DOMAIN}"
-        user = await User.find_one(Eq(User.email, email), Eq(User.tenant_id, tenant_id))
-        if user is None:
-            role = _STAFF_ROLES[i % len(_STAFF_ROLES)]
-            user = User(
+    planned_emails = [f"staff{i+1:05d}@{DEMO_EMAIL_DOMAIN}" for i in range(target)]
+    existing_by_email = {
+        row.email: row
+        for row in await User.find(Eq(User.tenant_id, tenant_id), In(User.email, planned_emails)).to_list()
+    }
+    new_staff: list[User] = []
+    for i, email in enumerate(planned_emails):
+        if email in existing_by_email:
+            continue
+        fname = _FIRST_NAMES[i % len(_FIRST_NAMES)]
+        lname = _LAST_NAMES[(i // len(_FIRST_NAMES)) % len(_LAST_NAMES)]
+        new_staff.append(
+            User(
                 email=email,
                 hashed_password=password_hash,
-                full_name=f"Staff Member {i + 1}",
-                role=role,
+                full_name=f"{fname} {lname}",
+                role=_STAFF_ROLES[i % len(_STAFF_ROLES)],
                 tenant_id=tenant_id,
                 is_active=True,
             )
-            await user.insert()
-        staff_users.append(user)
-        if user.id in linked_emp:
+        )
+    if new_staff:
+        await chunked_insert(User, new_staff)
+        persisted = await User.find(Eq(User.tenant_id, tenant_id), In(User.email, planned_emails)).to_list()
+        existing_by_email = {row.email: row for row in persisted}
+
+    for i, email in enumerate(planned_emails):
+        user = existing_by_email.get(email)
+        if user is None or user.id in linked_emp:
             continue
         snap_docs.append(
             EmployeeProfileSnapshot(
                 tenant_id=tenant_id,
                 employee_user_id=user.id,
                 employee_id=f"EMP-NT-{i+1:05d}",
-                designation="Administrative Officer" if i % 3 else "Technical Officer",
+                designation=_STAFF_TITLES[i % len(_STAFF_TITLES)],
                 department_name="Administration" if i % 2 else "Central Services",
                 joining_date=date(2012 + (i % 8), 1, 15),
                 employment_type="permanent",
             )
         )
 
-    await _chunked_insert(EmployeeProfileSnapshot, snap_docs)
+    await chunked_insert(EmployeeProfileSnapshot, snap_docs)
 
 
 async def _seed_finance(ctx: DemoSeedContext) -> None:
@@ -187,7 +217,23 @@ async def _seed_finance(ctx: DemoSeedContext) -> None:
             )
         )
         if paid_amount > 0:
-            month_offset = (i % 6)
+            payment_slots = (
+                (2025, 12),
+                (2026, 1),
+                (2026, 2),
+                (2026, 3),
+                (2026, 4),
+                (2026, 5),
+                (2026, 6),
+                (2026, 7),
+                (2026, 8),
+                (2026, 9),
+                (2026, 10),
+                (2026, 11),
+            )
+            year, month = payment_slots[i % len(payment_slots)]
+            day = min(28, 3 + (i % 22))
+            created_at = datetime(year, month, day, 11, 30, tzinfo=ZoneInfo("Asia/Kolkata"))
             payments.append(
                 PaymentTransaction(
                     tenant_id=tenant_id,
@@ -200,12 +246,52 @@ async def _seed_finance(ctx: DemoSeedContext) -> None:
                     gateway_reference=f"GATE-{i+1:07d}",
                     payment_mode="online" if i % 4 else "offline",
                     webhook_verified=True,
-                    created_at=utcnow() - timedelta(days=month_offset * 28 + (i % 20)),
+                    created_at=created_at,
                 )
             )
 
-    await _chunked_insert(StudentFeeDemand, demands)
-    await _chunked_insert(PaymentTransaction, payments)
+    await chunked_insert(StudentFeeDemand, demands)
+    await chunked_insert(PaymentTransaction, payments)
+
+
+async def _backfill_attendance_records(ctx: DemoSeedContext) -> None:
+    """Ensure submitted sessions have mark rows (insert_many does not set session.id in memory)."""
+    tenant_id = ctx.tenant.id
+    if not ctx.student_users:
+        return
+    sessions = await AttendanceSession.find(
+        Eq(AttendanceSession.tenant_id, tenant_id),
+        Eq(AttendanceSession.status, AttendanceSessionStatus.SUBMITTED),
+    ).sort("-session_date").to_list()
+    if not sessions:
+        return
+    existing_session_ids = set(
+        await AttendanceRecord.get_motor_collection().distinct(
+            "session_id",
+            {"tenant_id": tenant_id},
+        )
+    )
+    records: list[AttendanceRecord] = []
+    for idx, session in enumerate(sessions):
+        if session.id is None or session.id in existing_session_ids:
+            continue
+        cohort_start = (idx * 41) % max(len(ctx.student_users) - 50, 1)
+        cohort = ctx.student_users[cohort_start : cohort_start + 48]
+        for si, student in enumerate(cohort):
+            status = AttendanceMarkStatus.PRESENT
+            if si % 9 == 0:
+                status = AttendanceMarkStatus.ABSENT
+            elif si % 14 == 0:
+                status = AttendanceMarkStatus.LATE
+            records.append(
+                AttendanceRecord(
+                    tenant_id=tenant_id,
+                    session_id=session.id,
+                    student_user_id=student.id,
+                    status=status,
+                )
+            )
+    await chunked_insert(AttendanceRecord, records)
 
 
 async def _seed_attendance_scale(ctx: DemoSeedContext) -> None:
@@ -215,6 +301,7 @@ async def _seed_attendance_scale(ctx: DemoSeedContext) -> None:
         Eq(AttendanceSession.status, AttendanceSessionStatus.SUBMITTED),
     ).count()
     if submitted >= 200:
+        await _backfill_attendance_records(ctx)
         return
     if not ctx.faculty_users or not ctx.student_users:
         return
@@ -247,28 +334,8 @@ async def _seed_attendance_scale(ctx: DemoSeedContext) -> None:
                 )
                 session_index += 1
 
-    await _chunked_insert(AttendanceSession, sessions)
-
-    records: list[AttendanceRecord] = []
-    for idx, session in enumerate(sessions):
-        if session.id is None:
-            continue
-        cohort_start = (idx * 41) % max(len(ctx.student_users) - 50, 1)
-        cohort = ctx.student_users[cohort_start : cohort_start + 48]
-        for si, student in enumerate(cohort):
-            status = AttendanceMarkStatus.PRESENT
-            if si % 9 == 0:
-                status = AttendanceMarkStatus.ABSENT
-            elif si % 14 == 0:
-                status = AttendanceMarkStatus.LATE
-            records.append(
-                AttendanceRecord(
-                    tenant_id=tenant_id,
-                    session_id=session.id,
-                    student_user_id=student.id,
-                    status=status,
-                )
-            )
+    await chunked_insert(AttendanceSession, sessions)
+    await _backfill_attendance_records(ctx)
 
     pending_docs: list[PendingAttendanceSubmission] = []
     for i in range(12):
@@ -286,8 +353,7 @@ async def _seed_attendance_scale(ctx: DemoSeedContext) -> None:
             )
         )
 
-    await _chunked_insert(AttendanceRecord, records)
-    await _chunked_insert(PendingAttendanceSubmission, pending_docs)
+    await chunked_insert(PendingAttendanceSubmission, pending_docs)
 
 
 async def _seed_exams_and_calendar(ctx: DemoSeedContext) -> None:
@@ -351,9 +417,9 @@ async def _seed_exams_and_calendar(ctx: DemoSeedContext) -> None:
             )
         )
 
-    await _chunked_insert(ExaminationSchedule, exams)
-    await _chunked_insert(PendingAssignmentEvaluation, evals)
-    await _chunked_insert(LeaveRequest, leaves)
+    await chunked_insert(ExaminationSchedule, exams)
+    await chunked_insert(PendingAssignmentEvaluation, evals)
+    await chunked_insert(LeaveRequest, leaves)
     await _seed_calendar_only(tenant_id)
 
 
@@ -382,7 +448,7 @@ async def _seed_calendar_only(tenant_id: PydanticObjectId) -> None:
         )
         for i, title in enumerate(titles)
     ]
-    await _chunked_insert(AcademicCalendarEvent, events)
+    await chunked_insert(AcademicCalendarEvent, events)
 
 
 async def seed_showcase_analytics(ctx: DemoSeedContext, *, non_faculty_employees: int) -> None:

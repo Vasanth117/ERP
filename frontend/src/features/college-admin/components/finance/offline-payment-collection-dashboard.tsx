@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
 import {
   CollegeAdminKpiGrid,
   CollegeAdminUserDashboardKpiCard,
 } from "@/features/college-admin/components/ui/college-admin-kpi-card";
-import { CollegeAdminPrimaryLink } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
 import { FinancePaymentPagination, FinancePaymentStatusPill } from "@/features/college-admin/components/finance/finance-payment-ui";
 import { FinancePaymentsSubNav } from "@/features/college-admin/components/finance/finance-payments-sub-nav";
+import { OfflinePaymentRecordModal } from "@/features/college-admin/components/finance/offline-payment-record-modal";
 import {
   CollegeAdminPanelEmptyState,
   CollegeAdminTablePanel,
@@ -19,9 +21,44 @@ import { QueryState } from "@/features/college-admin/components/ui/query-state";
 import { useOfflinePaymentCollectionPage } from "@/features/college-admin/hooks/use-offline-payment-collection";
 import { cn } from "@/lib/utils";
 
+function RecordPaymentButton({
+  label,
+  onClick,
+  className,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={className}>
+      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={label} />
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function OfflinePaymentCollectionDashboard() {
   const [page, setPage] = useState(1);
+  const [recordOpen, setRecordOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const { data, isLoading, isError, error, refetch } = useOfflinePaymentCollectionPage({ page });
+
+  const showHeaderRecord = !data || data.payment_rows.length > 0;
+  const recordLabel = data?.record_payment_label ?? "Record payment";
+
+  const openRecord = useCallback(() => setRecordOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("record") !== "1" || recordOpen) return;
+    openRecord();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("record");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [openRecord, pathname, recordOpen, router, searchParams]);
 
   return (
     <div className="space-y-5" data-figma-frame="finance-payments-offline">
@@ -36,15 +73,9 @@ export function OfflinePaymentCollectionDashboard() {
             {data?.page_subtitle ?? "Counter, cheque and bank collections"}
           </p>
         </div>
-        <CollegeAdminPrimaryLink
-          href={data?.record_payment_href ?? "/college-admin/finance/offline-payment-collection?record=1"}
-          className="shrink-0"
-        >
-          <CollegeAdminPlusActionLabel
-            iconClassName="size-3.5"
-            label={data?.record_payment_label ?? "Record payment"}
-          />
-        </CollegeAdminPrimaryLink>
+        {showHeaderRecord ? (
+          <RecordPaymentButton label={recordLabel} onClick={openRecord} className="shrink-0" />
+        ) : null}
       </div>
 
       <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
@@ -88,7 +119,7 @@ export function OfflinePaymentCollectionDashboard() {
                     </thead>
                     <tbody className="divide-y divide-[#f1f5f9]">
                       {data.payment_rows.map((row) => (
-                        <tr key={row.reference} className="transition-colors hover:bg-[#f8fafc]">
+                        <tr key={row.transaction_id} className="transition-colors hover:bg-[#f8fafc]">
                           <td className="px-5 py-3.5 font-mono text-[12px] font-medium text-[#111827]">
                             <Link href={row.detail_href} className="hover:text-[#245dd8]">
                               {row.reference}
@@ -107,12 +138,18 @@ export function OfflinePaymentCollectionDashboard() {
                   </table>
                 </div>
               ) : (
-                <CollegeAdminPanelEmptyState title="No offline payments recorded" />
+                <CollegeAdminPanelEmptyState
+                  title="No offline payments recorded"
+                  description="Record a counter, cheque, or bank payment against an open student fee demand."
+                  action={<RecordPaymentButton label={recordLabel} onClick={openRecord} />}
+                />
               )}
             </CollegeAdminTablePanel>
           </>
         ) : null}
       </QueryState>
+
+      <OfflinePaymentRecordModal open={recordOpen} onClose={() => setRecordOpen(false)} />
     </div>
   );
 }

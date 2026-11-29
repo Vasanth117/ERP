@@ -106,13 +106,16 @@ async def get_student_attendance_overview_page(
         ]
 
     programmes = await AcademicProgramme.find(Eq(AcademicProgramme.tenant_id, tenant_id)).to_list()
-    programme_by_code = {(p.code or "").upper(): p for p in programmes if p.code}
+    programme_by_code = {(p.programme_code or "").upper(): p for p in programmes if p.programme_code}
     programme_options = [StudentAdminDashboardFilterOption(value="", label="All programmes")]
-    for prog in sorted(programmes, key=lambda p: p.name or p.code or ""):
-        if not prog.code:
+    for prog in sorted(programmes, key=lambda p: p.name or p.programme_code or ""):
+        if not prog.programme_code:
             continue
         programme_options.append(
-            StudentAdminDashboardFilterOption(value=prog.code.upper(), label=prog.name or prog.code),
+            StudentAdminDashboardFilterOption(
+                value=prog.programme_code.upper(),
+                label=prog.name or prog.programme_code,
+            ),
         )
 
     profiles = await StudentProfile.find(Eq(StudentProfile.tenant_id, tenant_id)).to_list()

@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CollegeAdminPlusActionLabel } from "@/features/college-admin/components/ui/college-admin-plus-action";
 import {
   CollegeAdminKpiGrid,
   CollegeAdminUserDashboardKpiCard,
 } from "@/features/college-admin/components/ui/college-admin-kpi-card";
-import { CollegeAdminPrimaryLink } from "@/features/college-admin/components/ui/college-admin-page-buttons";
+import { CollegeAdminPrimaryButton } from "@/features/college-admin/components/ui/college-admin-page-buttons";
 import { FinancePaymentPagination, FinancePaymentStatusPill } from "@/features/college-admin/components/finance/finance-payment-ui";
 import { FinanceReceiptsSubNav } from "@/features/college-admin/components/finance/finance-receipts-sub-nav";
+import { ReceiptBulkGenerateModal } from "@/features/college-admin/components/finance/receipt-bulk-generate-modal";
 import {
   CollegeAdminPanelEmptyState,
   CollegeAdminTablePanel,
@@ -19,11 +21,42 @@ import { QueryState } from "@/features/college-admin/components/ui/query-state";
 import { useReceiptManagementPage } from "@/features/college-admin/hooks/use-receipt-management";
 import { cn } from "@/lib/utils";
 
+function BulkGenerateButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <CollegeAdminPrimaryButton type="button" onClick={onClick} className={className}>
+      <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={label} />
+    </CollegeAdminPrimaryButton>
+  );
+}
+
 export function ReceiptManagementDashboard() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const highlightReceiptId = searchParams.get("receipt");
   const [page, setPage] = useState(1);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const { data, isLoading, isError, error, refetch } = useReceiptManagementPage({ page });
 
-  const bulkHref = data?.bulk_generate_href ?? "/college-admin/finance/receipt-management?bulk=1";
+  const bulkLabel = data?.bulk_generate_label ?? "Bulk generate";
+  const showHeaderBulk = !data || data.receipt_rows.length > 0;
+
+  const openBulk = useCallback(() => setBulkOpen(true), []);
+
+  useEffect(() => {
+    if (searchParams.get("bulk") !== "1" || bulkOpen) return;
+    openBulk();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("bulk");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [bulkOpen, openBulk, pathname, router, searchParams]);
+
+  useEffect(() => {
+    if (!highlightReceiptId || !data?.receipt_rows.length) return;
+    const row = document.getElementById(`receipt-row-${highlightReceiptId}`);
+    row?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [data?.receipt_rows.length, highlightReceiptId]);
 
   return (
     <div className="space-y-5" data-figma-frame="finance-receipts">
@@ -38,9 +71,7 @@ export function ReceiptManagementDashboard() {
             {data?.page_subtitle ?? "Official receipts and reissues"}
           </p>
         </div>
-        <CollegeAdminPrimaryLink href={bulkHref} className="shrink-0">
-          <CollegeAdminPlusActionLabel iconClassName="size-3.5" label={data?.bulk_generate_label ?? "Bulk generate"} />
-        </CollegeAdminPrimaryLink>
+        {showHeaderBulk ? <BulkGenerateButton label={bulkLabel} onClick={openBulk} className="shrink-0" /> : null}
       </div>
 
       <QueryState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()}>
@@ -84,7 +115,14 @@ export function ReceiptManagementDashboard() {
                     </thead>
                     <tbody className="divide-y divide-[#f1f5f9]">
                       {data.receipt_rows.map((row) => (
-                        <tr key={row.receipt_label} className="transition-colors hover:bg-[#f8fafc]">
+                        <tr
+                          key={row.receipt_id}
+                          id={`receipt-row-${row.receipt_id}`}
+                          className={cn(
+                            "transition-colors hover:bg-[#f8fafc]",
+                            highlightReceiptId === row.receipt_id && "bg-[#eff6ff] ring-1 ring-inset ring-[#93c5fd]",
+                          )}
+                        >
                           <td className="px-5 py-3.5 font-mono text-[12px] font-medium text-[#111827]">
                             <Link href={row.detail_href} className="hover:text-[#245dd8]">
                               {row.receipt_label}
@@ -103,12 +141,18 @@ export function ReceiptManagementDashboard() {
                   </table>
                 </div>
               ) : (
-                <CollegeAdminPanelEmptyState title="No receipts generated yet" />
+                <CollegeAdminPanelEmptyState
+                  title="No receipts generated yet"
+                  description="Generate receipts for verified payments that do not have an official receipt yet."
+                  action={<BulkGenerateButton label={bulkLabel} onClick={openBulk} />}
+                />
               )}
             </CollegeAdminTablePanel>
           </>
         ) : null}
       </QueryState>
+
+      <ReceiptBulkGenerateModal open={bulkOpen} onClose={() => setBulkOpen(false)} />
     </div>
   );
 }

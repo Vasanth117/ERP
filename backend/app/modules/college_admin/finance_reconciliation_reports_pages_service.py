@@ -247,7 +247,7 @@ async def get_payment_reconciliation_page(scope: AccessScope, *, page: int = 1) 
                 unmatched_label=str(unmatched_n),
                 status_label=status_label,
                 status_tone=status_tone,
-                detail_href="/college-admin/finance/payment-reconciliation",
+                detail_href=f"/college-admin/finance/payment-reconciliation?batch={batch.batch_id}",
             )
         )
 
@@ -315,7 +315,7 @@ async def get_financial_reports_page(scope: AccessScope, *, page: int = 1) -> Fi
         page_title="Financial Reports",
         page_subtitle="Collection, dues and refund reports",
         create_report_label="Create report",
-        create_report_href="/college-admin/finance/financial-reports?create=1",
+        create_report_href="/college-admin/finance/financial-reports?report=1",
         sub_nav=reconciliation_sub_nav("reports"),
         reports_section_title="Reports",
         table_headers=["Report", "Period", "Format", "Last run", "Schedule"],
