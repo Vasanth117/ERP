@@ -50,6 +50,13 @@ function joinApiBase(apiUrl: string, apiPrefix: string): string {
 
 /** Client bundles inline env at build time. */
 export function apiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") {
+      // Deployed: same-origin /api/v1 → Vercel rewrite to Render (see next.config.ts).
+      return joinApiBase("", publicEnv.apiPrefix);
+    }
+  }
   return joinApiBase(publicEnv.apiUrl, publicEnv.apiPrefix);
 }
 
