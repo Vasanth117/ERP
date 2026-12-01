@@ -14,6 +14,9 @@ export function HrModuleChrome({ children }: { children: ReactNode }) {
   return (
     <CollegeAdminSectionChrome
       moduleTitle="Human Resources"
+      moduleDescriptionLines={[
+        
+      ]}
       landingHref={HR_LANDING_HREF}
       tabs={hrModuleTabs}
     >

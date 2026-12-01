@@ -84,7 +84,6 @@ export function AcademicCalendarConfigurationDashboard() {
     setPage(1);
     syncUrl(key, 1);
   };
-
   const handlePublish = () => {
     if (!data?.selected_academic_year_id) return;
     publishCal.mutate({
