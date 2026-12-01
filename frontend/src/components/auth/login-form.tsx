@@ -150,9 +150,12 @@ function StudentPerformanceLoginForm({
   async function onSubmit(values: PortalLoginValues) {
     setSubmitting(true);
     try {
+      const demoTenant =
+        process.env.NEXT_PUBLIC_LOGIN_DEFAULT_TENANT_CODE?.trim() || "ghit-demo";
       const payload = normalizeLoginPayload({
         email: values.identifier,
         password: values.password,
+        tenant_code: demoTenant,
       });
       const { access_token } = await loginWithBff(payload);
       setAccessToken(access_token);

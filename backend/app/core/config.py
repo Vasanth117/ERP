@@ -1,4 +1,4 @@
-"""Application settings loaded from the environment."""
+"""Application settings loaded from the environment (see `.env`)."""
 
 from functools import lru_cache
 from typing import Literal
