@@ -30,6 +30,13 @@ function cookieOptions(maxAge: number) {
 export async function POST(request: Request) {
   const body = (await request.json()) as LoginBody;
   const { email, password, tenant_code } = normalizeLoginPayload(body);
+  const defaultTenantCode = (
+    process.env.LOGIN_DEFAULT_TENANT_CODE ??
+    process.env.NEXT_PUBLIC_LOGIN_DEFAULT_TENANT_CODE ??
+    ""
+  ).trim();
+  const resolvedTenantCode =
+    tenant_code ?? (defaultTenantCode || undefined);
 
   if (!email || !password) {
     return NextResponse.json(
@@ -46,14 +53,15 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         email,
         password,
-        tenant_code: tenant_code ?? null,
+        ...(resolvedTenantCode ? { tenant_code: resolvedTenantCode } : {}),
       }),
     });
   } catch {
     return NextResponse.json(
       {
         message:
-          "Authentication service is unavailable. Please try again later.",
+          "Cannot reach the API. Start FastAPI (uvicorn app.main:app --host 0.0.0.0 --port 8000) or check NEXT_PUBLIC_API_URL.",
+        code: "API_UNAVAILABLE",
       },
       { status: 503 },
     );

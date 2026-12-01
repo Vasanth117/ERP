@@ -6,15 +6,16 @@ import { StudentShell } from "@/features/student/components/layout/student-shell
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-student-portal",
+  variable: "--font-college-admin",
   display: "swap",
 });
 
 export default function StudentLayout({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${inter.className} ${inter.variable} text-[#172b45] antialiased`}
+      className={`${inter.className} ${inter.variable} text-[#111827] antialiased`}
       data-student-portal=""
+      data-college-admin-font=""
     >
       <StudentShell>
         <StudentAuthGate>{children}</StudentAuthGate>

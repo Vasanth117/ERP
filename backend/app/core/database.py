@@ -1078,6 +1078,7 @@ def document_models() -> list[type]:
         CoursePrerequisite,
         CourseRegistrationRequest,
         CurriculumReference,
+        ProgrammeCurriculumVersionReference,
         ElectiveGroup,
         ElectiveOption,
         RegistrationHistoryEntry,
@@ -1094,6 +1095,7 @@ def document_models() -> list[type]:
         StudentDashboardPreferences,
         StudentEnrollment,
         StudentEnrollmentHistory,
+        StudentTermEnrollmentConfirmation,
         StudentProfile,
     )
     from app.modules.parents.models import (
@@ -1668,6 +1670,7 @@ def document_models() -> list[type]:
         StudentAcademicRecord,
         StudentEnrollment,
         StudentEnrollmentHistory,
+        StudentTermEnrollmentConfirmation,
         StudentDashboardPreferences,
         StudentAcademicRequest,
         StudentActivityLog,
@@ -1719,6 +1722,7 @@ def document_models() -> list[type]:
         CourseCatalogReference,
         SubjectCatalogReference,
         CurriculumReference,
+        ProgrammeCurriculumVersionReference,
         SyllabusReference,
         CoursePrerequisite,
         ElectiveGroup,

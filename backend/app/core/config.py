@@ -1,4 +1,4 @@
-"""Application settings loaded from the environment."""
+"""Application settings loaded from the environment (see `.env`)."""
 
 from functools import lru_cache
 from typing import Literal
@@ -42,6 +42,13 @@ class Settings(BaseSettings):
   payroll_integration_enabled: bool = False
   default_retention_days: int = 90
   subscription_trial_days: int = 14
+  login_default_tenant_code: str = Field(
+    default="",
+    description=(
+      "Optional college code for deployments with one database per college; "
+      "used when login requests omit tenant_code."
+    ),
+  )
   demo_seed_secret: str = Field(default="", repr=False)
   demo_mutation_guard_enabled: bool = True
   beanie_skip_indexes: bool = Field(
@@ -49,13 +56,6 @@ class Settings(BaseSettings):
     description=(
       "Skip Beanie index/collection creation at startup. Use on Atlas Free (500 collection "
       "cap) so the API can boot; upgrade to M10+ for full index sync. Set BEANIE_SKIP_INDEXES=true."
-    ),
-  )
-  login_default_tenant_code: str = Field(
-    default="",
-    description=(
-      "Optional college code for deployments with one database per college; "
-      "used when login requests omit tenant_code."
     ),
   )
 
