@@ -121,7 +121,7 @@ async def get_role_management_dashboard_page(
     privileged_count = sum(1 for r in all_roles if _is_privileged_role(r))
 
     cutoff = utcnow() - timedelta(days=30)
-    changed_30d = sum(1 for r in all_roles if r.updated_at >= cutoff)
+    changed_30d = sum(1 for r in all_roles if as_utc_aware(r.updated_at) >= cutoff)
 
     kpis = [
         UserDashboardKpi(

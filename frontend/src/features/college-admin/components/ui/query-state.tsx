@@ -34,8 +34,9 @@ export function QueryState({
   if (isLoading) {
     return (
       <StatusPanel
-        className="rounded-2xl border border-[#e3e9f2] bg-[#f8fafc] p-10 text-center text-[13px] font-medium text-[#64748b]"
+        className="flex min-h-[min(420px,52vh)] w-full items-center justify-center py-12"
         message="Loading…"
+        loading
       />
     );
   }
@@ -84,10 +85,31 @@ export function QueryState({
 function StatusPanel({
   className,
   message,
+  loading,
 }: {
   className: string;
   message: string;
+  loading?: boolean;
 }) {
+  if (loading) {
+    return (
+      <div
+        className={className}
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span
+            className="size-10 animate-spin rounded-full border-[3px] border-[#dbe4f0] border-t-[#245dd8]"
+            aria-hidden
+          />
+          <p className="text-[13px] font-medium text-[#94a3b8]">{message}</p>
+        </div>
+      </div>
+    );
+  }
+
   return <div className={className}>{message}</div>;
 }
 
