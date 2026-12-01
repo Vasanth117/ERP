@@ -53,7 +53,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message:
-          "Authentication service is unavailable. Please try again later.",
+          "Cannot reach the API. Start FastAPI (uvicorn app.main:app --host 0.0.0.0 --port 8000) or check NEXT_PUBLIC_API_URL.",
+        code: "API_UNAVAILABLE",
       },
       { status: 503 },
     );
