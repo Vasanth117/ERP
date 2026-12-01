@@ -1,6 +1,6 @@
 """Student attendance views and discrepancy workflow."""
 
-from datetime import date, datetime, timezone
+from datetime import date
 
 from beanie import PydanticObjectId
 
@@ -11,13 +11,20 @@ from app.common.ids import to_object_id
 from app.common.schemas import Page, Pagination
 from app.common.time import utcnow
 from app.core.exceptions import AppError
-from app.modules.attendance.enums import AttendanceMarkStatus, AttendanceSessionStatus
-from app.modules.attendance.models import AttendancePolicyReference, AttendanceRecord, AttendanceSession
-from app.modules.attendance.policy_engine import calculate_percentage
+from app.modules.attendance.enums import AttendanceSessionStatus
+from app.modules.attendance.models import AttendanceRecord, AttendanceSession
 from app.modules.audit.service import record_audit
 from app.modules.auth.models import User
 from app.modules.students.enums import StudentActivityType
+from app.modules.students.integrations.attendance_reader import (
+    academic_term,
+    load_student_attendance_bundle,
+    shortage_list,
+)
 from app.modules.students.integrations.data_reader import StudentDataReader
+from app.modules.students.integrations.student_discrepancy_integration import (
+    create_institutional_correction_for_student_discrepancy,
+)
 from app.modules.students.student_schedule_enums import AttendanceDataStatus, AttendanceNotificationType, DiscrepancyRequestStatus
 from app.modules.students.student_schedule_models import AttendanceNotificationRecord, StudentAttendanceDiscrepancyRequest
 from app.modules.students.student_schedule_schemas import (
@@ -37,127 +44,15 @@ _reader = StudentDataReader()
 _activity_repo = StudentActivityRepository()
 
 
-async def _term(tenant_id: PydanticObjectId) -> tuple[str, str]:
-    context = await _reader.current_academic_context(tenant_id)
-    if context is None:
-        raise AppError(code="ACADEMIC_CONTEXT_MISSING", message="Academic year not configured", status_code=503)
-    return context.academic_year_label, context.semester_label
-
-
-async def _policy(tenant_id: PydanticObjectId) -> AttendancePolicyReference:
-    doc = await AttendancePolicyReference.find_one({"tenant_id": tenant_id, "is_active": True})
-    if doc is None:
-        return AttendancePolicyReference(tenant_id=tenant_id, policy_code="default")
-    return doc
-
-
-def _data_status(sessions_held: int, sessions_recorded: int) -> AttendanceDataStatus:
-    if sessions_held == 0:
-        return AttendanceDataStatus.NOT_AVAILABLE
-    if sessions_recorded >= sessions_held:
-        return AttendanceDataStatus.AVAILABLE
-    return AttendanceDataStatus.PARTIAL
-
-
-async def _course_attendance(
-    tenant_id: PydanticObjectId,
-    user_id: PydanticObjectId,
-    *,
-    course_code: str,
-    section: str,
-    year: str,
-    semester: str,
-    policy: AttendancePolicyReference,
-) -> SubjectAttendanceDetailRead:
-    sessions = await AttendanceSession.find(
-        {
-            "tenant_id": tenant_id,
-            "course_code": course_code,
-            "section": section,
-            "academic_year_label": year,
-            "semester_label": semester,
-            "status": {"$in": [AttendanceSessionStatus.SUBMITTED, AttendanceSessionStatus.LOCKED]},
-        }
-    ).to_list()
-    session_ids = [s.id for s in sessions]
-    records: list[AttendanceRecord] = []
-    found: list[AttendanceRecord] = []
-    if session_ids:
-        found = await AttendanceRecord.find(
-            {"tenant_id": tenant_id, "student_user_id": user_id, "session_id": {"$in": session_ids}}
-        ).to_list()
-        by_session = {r.session_id: r for r in found}
-        for sid in session_ids:
-            if sid in by_session:
-                records.append(by_session[sid])
-            else:
-                records.append(
-                    AttendanceRecord(
-                        tenant_id=tenant_id,
-                        session_id=sid,
-                        student_user_id=user_id,
-                        status=AttendanceMarkStatus.ABSENT,
-                    )
-                )
-    pct = calculate_percentage(records, policy.rules) if sessions else None
-    min_req = policy.rules.min_percentage_required
-    ds = _data_status(len(sessions), len(records))
-    below = pct is not None and pct < min_req
-    return SubjectAttendanceDetailRead(
-        course_code=course_code,
-        section=section,
-        percentage=pct,
-        sessions_held=len(sessions),
-        sessions_recorded=len(found) if session_ids else 0,
-        min_required=min_req,
-        below_threshold=below,
-        data_status=ds,
-    )
-
-
 async def get_attendance_summary(scope: AccessScope, user: User) -> AttendanceSemesterSummaryRead:
     authorize(scope, Permission.STUDENT_ATTENDANCE_READ)
     tenant_id = require_student_scope(scope)
-    year, semester = await _term(tenant_id)
-    policy = await _policy(tenant_id)
-    roster = await _reader.roster_entries(tenant_id, user.id, academic_year_label=year, semester_label=semester)
-    subjects: list[SubjectAttendanceDetailRead] = []
-    weighted_sum = 0.0
-    weighted_sessions = 0
-    warnings: list[str] = []
-    any_data = False
-    for entry in roster:
-        detail = await _course_attendance(
-            tenant_id,
-            user.id,
-            course_code=entry.course_code,
-            section=entry.section_code,
-            year=year,
-            semester=semester,
-            policy=policy,
-        )
-        subjects.append(detail)
-        if detail.data_status != AttendanceDataStatus.NOT_AVAILABLE:
-            any_data = True
+    year, semester = await academic_term(tenant_id)
+    bundle = await load_student_attendance_bundle(tenant_id, user.id, year=year, semester=semester)
+    for detail in bundle.subjects:
         if detail.below_threshold:
-            warnings.append(f"{detail.course_code}: {detail.percentage}% (min {detail.min_required}%)")
             await _maybe_shortage_notification(tenant_id, user.id, detail)
-        if detail.percentage is not None and detail.sessions_held > 0:
-            weighted_sum += detail.percentage * detail.sessions_held
-            weighted_sessions += detail.sessions_held
-    overall = round(weighted_sum / weighted_sessions, 2) if weighted_sessions else None
-    ds = AttendanceDataStatus.AVAILABLE if any_data and all(s.data_status == AttendanceDataStatus.AVAILABLE for s in subjects if s.sessions_held) else (
-        AttendanceDataStatus.PARTIAL if any_data else AttendanceDataStatus.NOT_AVAILABLE
-    )
-    return AttendanceSemesterSummaryRead(
-        academic_year_label=year,
-        semester_label=semester,
-        overall_percentage=overall,
-        min_required=policy.rules.min_percentage_required,
-        data_status=ds,
-        subjects=subjects,
-        shortage_warnings=warnings,
-    )
+    return bundle.summary
 
 
 async def _maybe_shortage_notification(
@@ -192,7 +87,7 @@ async def get_subject_wise_attendance(scope: AccessScope, user: User) -> list[Su
 async def get_daily_attendance(scope: AccessScope, user: User, session_date: date) -> list[AttendanceMarkRead]:
     authorize(scope, Permission.STUDENT_ATTENDANCE_READ)
     tenant_id = require_student_scope(scope)
-    year, semester = await _term(tenant_id)
+    year, semester = await academic_term(tenant_id)
     sessions = await AttendanceSession.find(
         {
             "tenant_id": tenant_id,
@@ -225,28 +120,13 @@ async def get_daily_attendance(scope: AccessScope, user: User, session_date: dat
 async def attendance_history(scope: AccessScope, user: User, pagination: Pagination) -> Page[AttendanceMarkRead]:
     authorize(scope, Permission.STUDENT_ATTENDANCE_READ)
     tenant_id = require_student_scope(scope)
-    year, semester = await _term(tenant_id)
-    sessions = await AttendanceSession.find(
-        {
-            "tenant_id": tenant_id,
-            "academic_year_label": year,
-            "semester_label": semester,
-        }
-    ).sort("-session_date").to_list()
-    roster = await _reader.roster_entries(tenant_id, user.id, academic_year_label=year, semester_label=semester)
-    allowed = {(r.course_code, r.section_code) for r in roster}
-    sessions = [s for s in sessions if (s.course_code, s.section) in allowed]
-    session_ids = [s.id for s in sessions]
-    if not session_ids:
-        return Page(items=[], total=0, limit=pagination.limit, offset=pagination.offset)
-    records = await AttendanceRecord.find(
-        {"tenant_id": tenant_id, "student_user_id": user.id, "session_id": {"$in": session_ids}}
-    ).to_list()
-    record_by_session = {r.session_id: r for r in records}
+    year, semester = await academic_term(tenant_id)
+    bundle = await load_student_attendance_bundle(tenant_id, user.id, year=year, semester=semester)
+    sessions = sorted(bundle.all_sessions, key=lambda s: s.session_date, reverse=True)
     items: list[AttendanceMarkRead] = []
     for sess in sessions:
-        rec = record_by_session.get(sess.id)
-        verified = sess.status in {AttendanceSessionStatus.SUBMITTED, AttendanceSessionStatus.LOCKED} and rec is not None
+        rec = bundle.record_by_session.get(sess.id)
+        verified = rec is not None
         items.append(
             AttendanceMarkRead(
                 session_id=str(sess.id),
@@ -264,25 +144,7 @@ async def attendance_history(scope: AccessScope, user: User, pagination: Paginat
 async def get_shortage_details(scope: AccessScope, user: User) -> list[AttendanceShortageRead]:
     authorize(scope, Permission.STUDENT_ATTENDANCE_READ)
     summary = await get_attendance_summary(scope, user)
-    shortages: list[AttendanceShortageRead] = []
-    for s in summary.subjects:
-        if not s.below_threshold:
-            continue
-        remaining = None
-        if s.percentage is not None and s.sessions_held > 0:
-            min_req = s.min_required
-            need = (min_req / 100) * (s.sessions_held + 10) - (s.percentage / 100) * s.sessions_held
-            remaining = max(0, int(need * 10))
-        shortages.append(
-            AttendanceShortageRead(
-                course_code=s.course_code,
-                section=s.section,
-                percentage=s.percentage,
-                min_required=s.min_required,
-                sessions_remaining_to_clear=remaining,
-            )
-        )
-    return shortages
+    return shortage_list(summary)
 
 
 async def get_attendance_eligibility(scope: AccessScope, user: User) -> AttendanceEligibilityRead:
@@ -321,9 +183,30 @@ async def submit_discrepancy_request(
     roster = await _reader.roster_entries(
         tenant_id, user.id, academic_year_label=session.academic_year_label, semester_label=session.semester_label
     )
-    if not any(r.course_code == session.course_code and r.section_code == session.section for r in roster):
-        raise AppError(code="FORBIDDEN", message="Session is outside your enrolled classes", status_code=403)
     record = await AttendanceRecord.find_one({"session_id": session_id, "student_user_id": user.id})
+    enrolled = any(r.course_code == session.course_code and r.section_code == session.section for r in roster)
+    if not enrolled and record is None:
+        raise AppError(code="FORBIDDEN", message="Session is outside your enrolled classes", status_code=403)
+    if session.status not in (AttendanceSessionStatus.SUBMITTED, AttendanceSessionStatus.LOCKED):
+        raise AppError(code="INVALID", message="This session is not open for correction requests", status_code=400)
+    duplicate = await StudentAttendanceDiscrepancyRequest.find_one(
+        {
+            "tenant_id": tenant_id,
+            "user_id": user.id,
+            "session_id": session_id,
+            "status": {"$in": [DiscrepancyRequestStatus.PENDING, DiscrepancyRequestStatus.UNDER_REVIEW]},
+        }
+    )
+    if duplicate is not None:
+        raise AppError(code="CONFLICT", message="A request for this session is already in progress", status_code=409)
+
+    correction = await create_institutional_correction_for_student_discrepancy(
+        tenant_id=tenant_id,
+        student_user_id=user.id,
+        session=session,
+        claimed_status=payload.claimed_status,
+        reason=payload.reason.strip(),
+    )
     doc = StudentAttendanceDiscrepancyRequest(
         tenant_id=tenant_id,
         user_id=user.id,
@@ -335,6 +218,7 @@ async def submit_discrepancy_request(
         claimed_status=payload.claimed_status,
         reason=payload.reason.strip(),
         status=DiscrepancyRequestStatus.PENDING,
+        correction_request_id=correction.id,
     )
     await doc.insert()
     await record_audit(
@@ -398,7 +282,7 @@ async def list_discrepancy_requests(scope: AccessScope, user: User, pagination: 
 async def export_attendance_summary(scope: AccessScope, user: User) -> AttendanceSummaryExportRead:
     authorize(scope, Permission.STUDENT_ATTENDANCE_READ)
     tenant_id = require_student_scope(scope)
-    year, semester = await _term(tenant_id)
+    year, semester = await academic_term(tenant_id)
     summary = await get_attendance_summary(scope, user)
     lines = ["course_code,section,percentage,sessions_held,sessions_recorded,data_status,below_threshold"]
     for s in summary.subjects:

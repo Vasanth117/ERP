@@ -19,7 +19,7 @@ export function StudentModuleChrome({ moduleKey, tabs, figmaNode }: StudentModul
   const def = studentModuleChrome[moduleKey];
 
   return (
-    <div data-figma-node={figmaNode}>
+    <div {...(figmaNode ? { "data-figma-node": figmaNode } : {})}>
       <header className="mb-3">
         <h1 className={PORTAL_MODULE_TITLE}>{def.title}</h1>
       </header>

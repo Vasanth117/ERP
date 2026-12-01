@@ -11,11 +11,11 @@ import { StudentSt02ModuleNav } from "@/features/student/components/layout/stude
 import { StudentSt03ModuleNav } from "@/features/student/components/layout/student-st03-module-nav";
 import { StudentSt04ModuleNav } from "@/features/student/components/layout/student-st04-module-nav";
 import { StudentSt05ModuleNav } from "@/features/student/components/layout/student-st05-module-nav";
+import { StudentSt06ModuleNav } from "@/features/student/components/layout/student-st06-module-nav";
 import { isStudentSt01Path } from "@/features/student/config/st01-tabs";
 import { isStudentSt02Path } from "@/features/student/config/st02-tabs";
 import { isStudentSt03Path } from "@/features/student/config/st03-tabs";
 import { isStudentSt04Path } from "@/features/student/config/st04-tabs";
-import { isStudentSt05Path } from "@/features/student/config/st05-tabs";
 import {
   resolveStudentModuleKey,
   studentModuleChrome,
@@ -80,10 +80,19 @@ export function StudentPortalChrome({ children }: { children: ReactNode }) {
     );
   }
 
-  if (isStudentSt05Path(pathname)) {
+  if (moduleKey === "timetable") {
     return (
       <div className="mx-auto w-full max-w-[1440px]" data-figma-page="ST 05">
         <StudentSt05ModuleNav />
+        {children}
+      </div>
+    );
+  }
+
+  if (moduleKey === "attendance") {
+    return (
+      <div className="mx-auto w-full max-w-[1440px]" data-figma-page="ST 06">
+        <StudentSt06ModuleNav />
         {children}
       </div>
     );

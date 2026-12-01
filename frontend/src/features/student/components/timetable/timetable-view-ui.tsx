@@ -376,9 +376,20 @@ export function TimetableClassSessionDetailsSection({
             </dl>
           </StAcademicsSectionCard>
           <StAcademicsSectionCard title="Related">
-            <p className="px-4 py-6 text-center text-[12px] text-[#9ca3af]">
-              Linked materials appear when configured for this course.
-            </p>
+            {detail.related_materials?.length ? (
+              <ul className="divide-y divide-[#f1f5f9] px-4 py-1">
+                {detail.related_materials.map((item) => (
+                  <li key={item.material_id} className="py-2.5">
+                    <p className="text-[13px] font-medium text-[#172b45]">{item.title}</p>
+                    <p className="text-[11px] capitalize text-[#9ca3af]">{item.material_type.replace(/_/g, " ")}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-6 text-center text-[12px] text-[#9ca3af]">
+                No published materials for this course yet.
+              </p>
+            )}
           </StAcademicsSectionCard>
         </div>
       ) : (

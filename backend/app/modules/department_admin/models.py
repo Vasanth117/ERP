@@ -4,9 +4,10 @@ from datetime import date, datetime, time
 from enum import Enum
 
 from beanie import Document, PydanticObjectId
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
 
+from app.common.mongo_time import _parse_time_value, _serialize_time
 from app.common.time import utcnow
 
 
@@ -506,8 +507,8 @@ class DepartmentTimetableSlot(Document):
     course_name: str
     course_id: str | None = None
     day_of_week: int = Field(ge=0, le=6)
-    start_time: time
-    end_time: time
+    start_time: str = Field(description="Slot start (HH:MM:SS, UTC-neutral)")
+    end_time: str = Field(description="Slot end (HH:MM:SS, UTC-neutral)")
     session_type: str = "lecture"
     room: str | None = None
     room_id: str | None = None
@@ -515,6 +516,15 @@ class DepartmentTimetableSlot(Document):
     revision: int = 1
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+    @field_validator("start_time", "end_time", mode="before")
+    @classmethod
+    def _coerce_time_fields(cls, value: time | str) -> str:
+        if isinstance(value, time):
+            return _serialize_time(value)
+        if isinstance(value, str):
+            return _serialize_time(_parse_time_value(value))
+        raise TypeError(f"Unsupported timetable slot time: {type(value)!r}")
 
     class Settings:
         name = "department_timetable_slots"

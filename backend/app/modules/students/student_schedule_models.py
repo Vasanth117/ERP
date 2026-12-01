@@ -22,6 +22,7 @@ class StudentTimetableView(Document):
     default_course_filter: str | None = None
     hide_cancelled: bool = False
     show_laboratory_only: bool = False
+    acknowledged_change_ids: list[str] = Field(default_factory=list)
     updated_at: datetime = Field(default_factory=utcnow)
 
     class Settings:
@@ -76,6 +77,7 @@ class StudentAttendanceDiscrepancyRequest(Document):
     claimed_status: AttendanceMarkStatus
     reason: str = Field(min_length=10, max_length=2000)
     status: DiscrepancyRequestStatus = DiscrepancyRequestStatus.PENDING
+    correction_request_id: PydanticObjectId | None = None
     reviewer_note: str | None = Field(default=None, max_length=2000)
     submitted_at: datetime = Field(default_factory=utcnow)
     resolved_at: datetime | None = None

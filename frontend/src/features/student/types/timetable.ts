@@ -128,12 +128,19 @@ export type TimetableDailySessionRow = {
   status_tone: string;
 };
 
+export type TimetableSessionRelatedMaterial = {
+  material_id: string;
+  title: string;
+  material_type: string;
+};
+
 export type TimetableSessionDetail = {
   slot_id: string;
   panel_title: string;
   headline: string;
   subheadline: string | null;
   fields: { label: string; value: string }[];
+  related_materials: TimetableSessionRelatedMaterial[];
 };
 
 export type TimetableDailyPage = {
@@ -192,4 +199,95 @@ export type TimetableMonthlyPage = {
 
 export type TimetableLaboratoryPage = TimetableDailyPage & {
   page_title: string;
+};
+
+export type TimetableCalendarKeyDateRow = {
+  event_id: string;
+  event_name: string;
+  start_label: string;
+  end_label: string;
+  type_label: string;
+  type_tone: string;
+};
+
+export type TimetableAcademicCalendarPage = {
+  page_title: string;
+  page_subtitle: string;
+  academic_year_label: string;
+  semester_label: string;
+  panel_title: string;
+  table_headers: string[];
+  rows: TimetableCalendarKeyDateRow[];
+  list_footer: string;
+  total: number;
+  download_available: boolean;
+  has_more: boolean;
+};
+
+export type TimetableHolidayEventRow = {
+  event_id: string;
+  date_label: string;
+  name: string;
+  type_label: string;
+  type_tone: string;
+};
+
+export type TimetableHolidayEventCalendarPage = {
+  page_title: string;
+  page_subtitle: string;
+  panel_title: string;
+  table_headers: string[];
+  rows: TimetableHolidayEventRow[];
+  list_footer: string;
+  total: number;
+  has_more: boolean;
+};
+
+export type TimetableCalendarExport = {
+  filename: string;
+  content_type: string;
+  csv_content: string;
+};
+
+export type TimetableChangeNotificationRow = {
+  notification_id: string;
+  when_label: string;
+  change_summary: string;
+  subject_label: string;
+  status_label: string;
+  status_tone: string;
+  is_unread: boolean;
+};
+
+export type TimetableChangeNotificationsPage = {
+  page_title: string;
+  page_subtitle: string;
+  panel_title: string;
+  table_headers: string[];
+  rows: TimetableChangeNotificationRow[];
+  list_footer: string;
+  total: number;
+  unread_count: number;
+  mark_all_read_available: boolean;
+  has_more: boolean;
+};
+
+export type TimetableCancelledSessionRow = {
+  session_id: string;
+  when_label: string;
+  course_code: string;
+  subject_label: string;
+  status_label: string;
+  status_tone: string;
+  detail_label: string;
+};
+
+export type TimetableCancelledSessionsPage = {
+  page_title: string;
+  page_subtitle: string;
+  panel_title: string;
+  table_headers: string[];
+  rows: TimetableCancelledSessionRow[];
+  list_footer: string;
+  total: number;
 };

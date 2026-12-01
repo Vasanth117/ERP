@@ -17,6 +17,11 @@ import type {
   TimetableSemester,
   TimetableSessionDetail,
   TimetableWeek,
+  TimetableAcademicCalendarPage,
+  TimetableCalendarExport,
+  TimetableCancelledSessionsPage,
+  TimetableChangeNotificationsPage,
+  TimetableHolidayEventCalendarPage,
   TimetableWeeklyPage,
 } from "@/features/student/types/timetable";
 
@@ -97,6 +102,39 @@ export function fetchSemesterTimetable(courseCode?: string) {
 
 export function fetchAcademicCalendar(limit = 50) {
   return apiRequest<CalendarEvent[]>(`${BASE}/me/timetable/calendar?limit=${limit}`);
+}
+
+export function fetchTimetableAcademicCalendarPage(limit: number) {
+  return apiRequest<TimetableAcademicCalendarPage>(
+    `${BASE}/me/timetable/calendar/academic-page?${pageQuery(limit, 0)}`,
+  );
+}
+
+export function fetchTimetableHolidayCalendarPage(limit: number) {
+  return apiRequest<TimetableHolidayEventCalendarPage>(
+    `${BASE}/me/timetable/calendar/holiday-events-page?${pageQuery(limit, 0)}`,
+  );
+}
+
+export function fetchTimetableAcademicCalendarExport() {
+  return apiRequest<TimetableCalendarExport>(`${BASE}/me/timetable/calendar/academic-export`);
+}
+
+export function fetchTimetableChangeNotificationsPage(limit: number) {
+  return apiRequest<TimetableChangeNotificationsPage>(
+    `${BASE}/me/timetable/changes/notifications-page?${pageQuery(limit, 0)}`,
+  );
+}
+
+export function fetchTimetableCancelledSessionsPage() {
+  return apiRequest<TimetableCancelledSessionsPage>(`${BASE}/me/timetable/changes/cancelled-page`);
+}
+
+export function markAllTimetableChangesRead() {
+  return apiRequest<{ updated: number; acknowledged_total: number }>(
+    `${BASE}/me/timetable/changes/mark-all-read`,
+    { method: "POST" },
+  );
 }
 
 export function fetchCalendarDeadlines(limit = 50, offset = 0) {

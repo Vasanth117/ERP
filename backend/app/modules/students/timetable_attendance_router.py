@@ -11,6 +11,19 @@ from app.common.context import get_request_id
 from app.common.envelope import ApiResponse, success_response
 from app.common.schemas import Page, Pagination
 from app.modules.auth.models import User
+from app.modules.students.attendance_discrepancy_page_service import (
+    get_attendance_discrepancy_requests_page,
+    get_attendance_discrepancy_submit_page,
+)
+from app.modules.students.attendance_page_service import (
+    get_attendance_calendar_page,
+    get_attendance_overview_page,
+    get_attendance_session_history_page,
+    get_attendance_shortage_detail_page,
+    get_attendance_shortages_overview_page,
+    get_attendance_subject_detail_page,
+    get_attendance_subjects_page,
+)
 from app.modules.students.attendance_portal_service import (
     attendance_history,
     export_attendance_summary,
@@ -27,8 +40,17 @@ from app.modules.students.deps import enrollment_request_rate_limit, student_use
 from app.modules.students.student_schedule_schemas import (
     AttendanceEligibilityRead,
     AttendanceMarkRead,
+    AttendanceCalendarPageRead,
+    AttendanceOverviewPageRead,
     AttendanceSemesterSummaryRead,
+    AttendanceSessionHistoryPageRead,
+    AttendanceShortageDetailPageRead,
     AttendanceShortageRead,
+    AttendanceDiscrepancyRequestsPageRead,
+    AttendanceDiscrepancySubmitPageRead,
+    AttendanceShortagesOverviewPageRead,
+    AttendanceSubjectDetailPageRead,
+    AttendanceSubjectsPageRead,
     AttendanceSummaryExportRead,
     CalendarEventStudentRead,
     ClassSessionStudentRead,
@@ -40,7 +62,12 @@ from app.modules.students.student_schedule_schemas import (
     StudentTimetableWeekRead,
     SubjectAttendanceDetailRead,
     TimetableChangeStudentRead,
+    TimetableAcademicCalendarPageRead,
+    TimetableCalendarExportRead,
+    TimetableCancelledSessionsPageRead,
+    TimetableChangeNotificationsPageRead,
     TimetableDailyPageRead,
+    TimetableHolidayEventCalendarPageRead,
     TimetableLaboratoryPageRead,
     TimetableMonthlyPageRead,
     TimetableNotificationStudentRead,
@@ -50,12 +77,18 @@ from app.modules.students.student_schedule_schemas import (
 )
 from app.modules.students.timetable_service import (
     calendar_deadlines,
+    export_academic_calendar_key_dates,
     get_academic_calendar,
+    get_timetable_cancelled_sessions_page,
+    get_timetable_change_notifications_page,
+    mark_all_timetable_change_notifications_read,
     get_daily_timetable,
     get_examination_schedule,
     get_semester_timetable,
+    get_timetable_academic_calendar_page,
     get_timetable_changes,
     get_timetable_daily_page,
+    get_timetable_holiday_event_calendar_page,
     get_timetable_laboratory_page,
     get_timetable_monthly_page,
     get_timetable_notifications,
@@ -184,6 +217,44 @@ async def student_academic_calendar_route(
     return success_response(data, request_id=get_request_id())
 
 
+@timetable_attendance_router.get(
+    "/me/timetable/calendar/academic-page",
+    response_model=ApiResponse[TimetableAcademicCalendarPageRead],
+)
+async def student_timetable_academic_calendar_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    pagination: Annotated[Pagination, Depends(pagination_params)],
+) -> ApiResponse[TimetableAcademicCalendarPageRead]:
+    data = await get_timetable_academic_calendar_page(scope, user, pagination=pagination)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/timetable/calendar/holiday-events-page",
+    response_model=ApiResponse[TimetableHolidayEventCalendarPageRead],
+)
+async def student_timetable_holiday_event_calendar_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    pagination: Annotated[Pagination, Depends(pagination_params)],
+) -> ApiResponse[TimetableHolidayEventCalendarPageRead]:
+    data = await get_timetable_holiday_event_calendar_page(scope, user, pagination=pagination)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/timetable/calendar/academic-export",
+    response_model=ApiResponse[TimetableCalendarExportRead],
+)
+async def student_timetable_academic_calendar_export_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[TimetableCalendarExportRead]:
+    data = await export_academic_calendar_key_dates(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
 @timetable_attendance_router.get("/me/timetable/calendar/deadlines", response_model=ApiResponse[Page[CalendarEventStudentRead]])
 async def student_calendar_deadlines_route(
     scope: Annotated[AccessScope, Depends(get_access_scope)],
@@ -200,6 +271,40 @@ async def student_examination_schedule_route(
     user: Annotated[User, Depends(student_user)],
 ) -> ApiResponse[list[ExaminationScheduleStudentRead]]:
     data = await get_examination_schedule(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/timetable/changes/notifications-page",
+    response_model=ApiResponse[TimetableChangeNotificationsPageRead],
+)
+async def student_timetable_change_notifications_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    pagination: Annotated[Pagination, Depends(pagination_params)],
+) -> ApiResponse[TimetableChangeNotificationsPageRead]:
+    data = await get_timetable_change_notifications_page(scope, user, pagination=pagination)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.post("/me/timetable/changes/mark-all-read", response_model=ApiResponse[dict])
+async def student_timetable_mark_all_changes_read_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[dict]:
+    data = await mark_all_timetable_change_notifications_read(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/timetable/changes/cancelled-page",
+    response_model=ApiResponse[TimetableCancelledSessionsPageRead],
+)
+async def student_timetable_cancelled_sessions_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[TimetableCancelledSessionsPageRead]:
+    data = await get_timetable_cancelled_sessions_page(scope, user)
     return success_response(data, request_id=get_request_id())
 
 
@@ -245,6 +350,135 @@ async def student_subject_attendance_route(
     user: Annotated[User, Depends(student_user)],
 ) -> ApiResponse[list[SubjectAttendanceDetailRead]]:
     data = await get_subject_wise_attendance(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get("/me/attendance/overview-page", response_model=ApiResponse[AttendanceOverviewPageRead])
+async def student_attendance_overview_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[AttendanceOverviewPageRead]:
+    data = await get_attendance_overview_page(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get("/me/attendance/subjects-page", response_model=ApiResponse[AttendanceSubjectsPageRead])
+async def student_attendance_subjects_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[AttendanceSubjectsPageRead]:
+    data = await get_attendance_subjects_page(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/subjects/{course_code}/page",
+    response_model=ApiResponse[AttendanceSubjectDetailPageRead],
+)
+async def student_attendance_subject_detail_page_route(
+    course_code: str,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    section: Annotated[str, Query(min_length=1)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 4,
+) -> ApiResponse[AttendanceSubjectDetailPageRead]:
+    data = await get_attendance_subject_detail_page(
+        scope, user, course_code=course_code, section=section, page=page, page_size=page_size
+    )
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get("/me/attendance/calendar-page", response_model=ApiResponse[AttendanceCalendarPageRead])
+async def student_attendance_calendar_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    anchor_date: Annotated[date | None, Query()] = None,
+) -> ApiResponse[AttendanceCalendarPageRead]:
+    data = await get_attendance_calendar_page(scope, user, anchor_date=anchor_date)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/session-history-page",
+    response_model=ApiResponse[AttendanceSessionHistoryPageRead],
+)
+async def student_attendance_session_history_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 4,
+    q: Annotated[str | None, Query()] = None,
+    course_code: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+    session_date: Annotated[date | None, Query()] = None,
+) -> ApiResponse[AttendanceSessionHistoryPageRead]:
+    data = await get_attendance_session_history_page(
+        scope,
+        user,
+        page=page,
+        page_size=page_size,
+        q=q,
+        course_code=course_code or None,
+        status=status or None,
+        session_date=session_date,
+    )
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/shortages-page",
+    response_model=ApiResponse[AttendanceShortagesOverviewPageRead],
+)
+async def student_attendance_shortages_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+) -> ApiResponse[AttendanceShortagesOverviewPageRead]:
+    data = await get_attendance_shortages_overview_page(scope, user)
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/shortages/{course_code}/page",
+    response_model=ApiResponse[AttendanceShortageDetailPageRead],
+)
+async def student_attendance_shortage_detail_page_route(
+    course_code: str,
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    section: Annotated[str, Query(min_length=1)],
+) -> ApiResponse[AttendanceShortageDetailPageRead]:
+    data = await get_attendance_shortage_detail_page(
+        scope, user, course_code=course_code, section=section
+    )
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/discrepancy-requests-page",
+    response_model=ApiResponse[AttendanceDiscrepancyRequestsPageRead],
+)
+async def student_attendance_discrepancy_requests_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    selected_request_id: Annotated[str | None, Query()] = None,
+) -> ApiResponse[AttendanceDiscrepancyRequestsPageRead]:
+    data = await get_attendance_discrepancy_requests_page(
+        scope, user, selected_request_id=selected_request_id
+    )
+    return success_response(data, request_id=get_request_id())
+
+
+@timetable_attendance_router.get(
+    "/me/attendance/discrepancy-submit-page",
+    response_model=ApiResponse[AttendanceDiscrepancySubmitPageRead],
+)
+async def student_attendance_discrepancy_submit_page_route(
+    scope: Annotated[AccessScope, Depends(get_access_scope)],
+    user: Annotated[User, Depends(student_user)],
+    session_id: Annotated[str | None, Query()] = None,
+) -> ApiResponse[AttendanceDiscrepancySubmitPageRead]:
+    data = await get_attendance_discrepancy_submit_page(scope, user, session_id=session_id)
     return success_response(data, request_id=get_request_id())
 
 

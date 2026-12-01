@@ -81,6 +81,14 @@ export const studentQueryKeys = {
   timetableSemester: (course?: string) =>
     [...studentQueryKeys.all, "timetable-semester", course ?? ""] as const,
   academicCalendar: () => [...studentQueryKeys.all, "academic-calendar"] as const,
+  timetableAcademicCalendarPage: (limit: number) =>
+    [...studentQueryKeys.all, "timetable-academic-calendar-page", limit] as const,
+  timetableHolidayCalendarPage: (limit: number) =>
+    [...studentQueryKeys.all, "timetable-holiday-calendar-page", limit] as const,
+  timetableChangeNotificationsPage: (limit: number) =>
+    [...studentQueryKeys.all, "timetable-change-notifications-page", limit] as const,
+  timetableCancelledSessionsPage: () =>
+    [...studentQueryKeys.all, "timetable-cancelled-sessions-page"] as const,
   calendarDeadlines: (limit: number, offset: number) =>
     [...studentQueryKeys.all, "calendar-deadlines", limit, offset] as const,
   examinationSchedule: () => [...studentQueryKeys.all, "examination-schedule"] as const,
@@ -88,6 +96,18 @@ export const studentQueryKeys = {
   timetableNotifications: () => [...studentQueryKeys.all, "timetable-notifications"] as const,
   cancelledSessions: () => [...studentQueryKeys.all, "cancelled-sessions"] as const,
   attendanceSummary: () => [...studentQueryKeys.all, "attendance-summary"] as const,
+  attendanceOverviewPage: () => [...studentQueryKeys.all, "attendance-overview-page"] as const,
+  attendanceSubjectsPage: () => [...studentQueryKeys.all, "attendance-subjects-page"] as const,
+  attendanceSubjectDetailPage: (courseCode: string, section: string, page: number) =>
+    [...studentQueryKeys.all, "attendance-subject-detail-page", courseCode, section, page] as const,
+  attendanceCalendarPage: (anchor?: string) =>
+    [...studentQueryKeys.all, "attendance-calendar-page", anchor ?? ""] as const,
+  attendanceSessionHistoryPage: (params?: Record<string, string | number | undefined>) =>
+    [...studentQueryKeys.all, "attendance-session-history-page", params ?? {}] as const,
+  attendanceShortagesOverviewPage: () =>
+    [...studentQueryKeys.all, "attendance-shortages-overview-page"] as const,
+  attendanceShortageDetailPage: (courseCode: string, section: string) =>
+    [...studentQueryKeys.all, "attendance-shortage-detail-page", courseCode, section] as const,
   attendanceSubjects: () => [...studentQueryKeys.all, "attendance-subjects"] as const,
   attendanceDaily: (date: string) => [...studentQueryKeys.all, "attendance-daily", date] as const,
   attendanceHistory: (limit: number, offset: number) =>
@@ -97,6 +117,10 @@ export const studentQueryKeys = {
   attendanceExport: () => [...studentQueryKeys.all, "attendance-export"] as const,
   discrepancyRequests: (limit: number, offset: number) =>
     [...studentQueryKeys.all, "discrepancy-requests", limit, offset] as const,
+  attendanceDiscrepancyRequestsPage: (selectedId?: string) =>
+    [...studentQueryKeys.all, "attendance-discrepancy-requests-page", selectedId ?? ""] as const,
+  attendanceDiscrepancySubmitPage: (sessionId?: string) =>
+    [...studentQueryKeys.all, "attendance-discrepancy-submit-page", sessionId ?? ""] as const,
   ciaSummary: () => [...studentQueryKeys.all, "cia-summary"] as const,
   ciaSchedules: () => [...studentQueryKeys.all, "cia-schedules"] as const,
   ciaMarks: () => [...studentQueryKeys.all, "cia-marks"] as const,

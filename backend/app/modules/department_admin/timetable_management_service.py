@@ -11,6 +11,7 @@ from app.common.mongo_transactions import run_in_transaction
 from app.common.schemas import Page, Pagination
 from app.common.time import utcnow
 from app.core.exceptions import AppError
+from app.common.mongo_time import _parse_time_value
 from app.modules.academics.enums import SessionType, TimetableEntryStatus
 from app.modules.academics.models import AcademicYearContext, TimetableEntry, TimetableChangeLog
 from app.modules.department_admin.audit_helpers import record_department_audit
@@ -78,8 +79,8 @@ def _slot_read(slot: DepartmentTimetableSlot) -> TimetableSlotRead:
         course_code=slot.course_code,
         course_name=slot.course_name,
         day_of_week=slot.day_of_week,
-        start_time=slot.start_time,
-        end_time=slot.end_time,
+        start_time=_parse_time_value(slot.start_time),
+        end_time=_parse_time_value(slot.end_time),
         session_type=slot.session_type,
         room=slot.room,
         laboratory=slot.laboratory,

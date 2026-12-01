@@ -5,6 +5,7 @@ from typing import Any
 
 from beanie import PydanticObjectId
 
+from app.common.mongo_time import _parse_time_value
 from app.modules.academics.enums import SessionType, TimetableEntryStatus
 from app.modules.academics.models import TimetableEntry
 from app.modules.department_admin.models import DepartmentTimetableSlot
@@ -31,7 +32,9 @@ def _slot_dict(slot: DepartmentTimetableSlot) -> dict[str, Any]:
 def detect_slot_conflicts(slots: list[DepartmentTimetableSlot]) -> list[dict[str, Any]]:
     conflicts: list[dict[str, Any]] = []
     for i, left in enumerate(slots):
-        if left.end_time <= left.start_time:
+        left_start = _parse_time_value(left.start_time)
+        left_end = _parse_time_value(left.end_time)
+        if left_end <= left_start:
             conflicts.append(
                 {
                     "conflict_type": "invalid_duration",
@@ -42,7 +45,9 @@ def detect_slot_conflicts(slots: list[DepartmentTimetableSlot]) -> list[dict[str
         for right in slots[i + 1 :]:
             if left.day_of_week != right.day_of_week:
                 continue
-            if not times_overlap(left.start_time, left.end_time, right.start_time, right.end_time):
+            right_start = _parse_time_value(right.start_time)
+            right_end = _parse_time_value(right.end_time)
+            if not times_overlap(left_start, left_end, right_start, right_end):
                 continue
             if left.faculty_user_id == right.faculty_user_id:
                 conflicts.append(

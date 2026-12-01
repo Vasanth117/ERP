@@ -102,9 +102,11 @@ export function StAcademicsPageBlock({
 }
 
 const OUTCOME_STYLES: Record<string, { wrap: string; dot: string; text: string }> = {
+  primary: { wrap: "bg-[#ebf2ff]", dot: "bg-[#2563eb]", text: "text-[#2563eb]" },
   success: { wrap: "bg-[#e7f6ed]", dot: "bg-[#1f7a45]", text: "text-[#1f7a45]" },
   info: { wrap: "bg-[#ebf2ff]", dot: "bg-[#2563eb]", text: "text-[#2563eb]" },
   warning: { wrap: "bg-[#fff7ed]", dot: "bg-[#c2410c]", text: "text-[#c2410c]" },
+  danger: { wrap: "bg-[#fef2f2]", dot: "bg-[#dc2626]", text: "text-[#dc2626]" },
   muted: { wrap: "bg-[#eef1f5]", dot: "bg-[#6b7280]", text: "text-[#6b7280]" },
 };
 

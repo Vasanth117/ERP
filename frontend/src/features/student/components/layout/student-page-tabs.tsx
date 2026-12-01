@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { CollegeAdminTab } from "@/features/college-admin/config/section-tabs";
 import { isStudentSt04Path, isStudentSt04TabActive } from "@/features/student/config/st04-tabs";
 import { isStudentSt05Path, isStudentSt05TabActive } from "@/features/student/config/st05-tabs";
+import { isStudentSt06Path, isStudentSt06TabActive } from "@/features/student/config/st06-tabs";
 import { isStudentTabActive } from "@/features/student/config/section-tabs";
 import { cn } from "@/lib/utils";
 
@@ -23,11 +24,13 @@ export function StudentPageTabs({
     <nav className={cn("border-b border-[#e8ecf2]", className)} aria-label="Section navigation">
       <div className="scrollbar-thin -mb-px flex flex-nowrap items-end gap-x-5 overflow-x-auto">
         {tabs.map((tab) => {
-          const active = isStudentSt05Path(pathname)
-            ? isStudentSt05TabActive(pathname, tab)
-            : isStudentSt04Path(pathname)
-              ? isStudentSt04TabActive(pathname, tab)
-              : isStudentTabActive(pathname, tab);
+          const active = isStudentSt06Path(pathname)
+            ? isStudentSt06TabActive(pathname, tab)
+            : isStudentSt05Path(pathname)
+              ? isStudentSt05TabActive(pathname, tab)
+              : isStudentSt04Path(pathname)
+                ? isStudentSt04TabActive(pathname, tab)
+                : isStudentTabActive(pathname, tab);
           return (
             <Link
               key={`${tab.href}-${tab.figmaFrame ?? ""}`}

@@ -4,6 +4,7 @@ import calendar as calendar_mod
 from datetime import date, datetime, timedelta, timezone
 
 from beanie import PydanticObjectId
+from beanie.odm.operators.find.comparison import Eq
 
 from app.api.deps import AccessScope
 from app.common.ids import to_object_id
@@ -16,6 +17,27 @@ from app.modules.academics.enums import SessionType, TimetableEntryStatus
 from app.modules.academics.models import TimetableEntry
 from app.modules.auth.models import User
 from app.modules.students.integrations.data_reader import StudentDataReader
+from app.common.time import utcnow
+from app.modules.college_admin.academic_config_models import AcademicTerm
+from app.modules.students.integrations.change_notifications_reader import (
+    format_when_label,
+    roster_subject_labels,
+    student_timetable_change_logs,
+    subject_label_for_change,
+)
+from app.modules.students.integrations.student_lms_reader import published_materials_for_student
+from app.modules.students.integrations.calendar_reader import (
+    category_for_holiday_view,
+    category_for_key_dates,
+    collect_student_calendar_rows,
+    export_csv,
+    holiday_event_rows,
+    key_date_rows,
+    resolve_academic_year,
+    resolve_term_for_semester,
+    _format_short_date,
+    _format_student_date,
+)
 from app.modules.students.integrations.timetable_reader import (
     calendar_events_for_student,
     class_sessions_for_student,
@@ -39,6 +61,10 @@ from app.modules.students.student_schedule_schemas import (
     StudentTimetableSemesterRead,
     StudentTimetableSlotRead,
     StudentTimetableWeekRead,
+    TimetableCancelledSessionRowRead,
+    TimetableCancelledSessionsPageRead,
+    TimetableChangeNotificationRowRead,
+    TimetableChangeNotificationsPageRead,
     TimetableChangeStudentRead,
     TimetableNotificationStudentRead,
     TimetableOverviewHighlightRead,
@@ -48,11 +74,17 @@ from app.modules.students.student_schedule_schemas import (
     TimetableCourseFilterOptionRead,
     TimetableDailyPageRead,
     TimetableDailySessionRowRead,
+    TimetableAcademicCalendarPageRead,
+    TimetableCalendarExportRead,
+    TimetableCalendarKeyDateRowRead,
+    TimetableHolidayEventCalendarPageRead,
+    TimetableHolidayEventRowRead,
     TimetableLaboratoryPageRead,
     TimetableMonthlyDayCellRead,
     TimetableMonthlyPageRead,
     TimetableSessionDetailFieldRead,
     TimetableSessionDetailRead,
+    TimetableSessionRelatedMaterialRead,
     TimetableWeeklyDayColumnRead,
     TimetableWeeklyPageRead,
 )
@@ -585,11 +617,34 @@ async def get_timetable_session_detail(
 
     headline = f"{slot.course_code} · {slot.course_name or slot.course_code}"
     sub = f"{start_label} – {end_label} · {room}"
+
+    materials = await published_materials_for_student(
+        tenant_id,
+        user.id,
+        year=year,
+        semester=semester,
+        course_code=entry.course_code,
+    )
+    related: list[TimetableSessionRelatedMaterialRead] = []
+    for doc in materials:
+        if doc.section is not None and doc.section != entry.section:
+            continue
+        related.append(
+            TimetableSessionRelatedMaterialRead(
+                material_id=str(doc.id),
+                title=doc.title,
+                material_type=doc.material_type,
+            )
+        )
+        if len(related) >= 8:
+            break
+
     return TimetableSessionDetailRead(
         slot_id=slot.id,
         headline=headline,
         subheadline=sub,
         fields=fields,
+        related_materials=related,
     )
 
 
@@ -772,4 +827,273 @@ async def get_timetable_laboratory_page(
         timeline_rows=rows,
         timeline_footer=footer,
         session_detail=detail,
+    )
+
+
+_CALENDAR_PAGE_SIZE = 5
+
+
+async def _calendar_context(
+    scope: AccessScope,
+    user: User,
+) -> tuple[PydanticObjectId, str, str, AcademicTerm | None]:
+    tenant_id = require_student_scope(scope)
+    year, semester = await _term(tenant_id)
+    config_year = await resolve_academic_year(tenant_id, year)
+    term: AcademicTerm | None = None
+    if config_year:
+        terms = await AcademicTerm.find(
+            Eq(AcademicTerm.tenant_id, tenant_id),
+            Eq(AcademicTerm.academic_year_id, config_year.id),
+        ).to_list()
+        term = resolve_term_for_semester(terms, semester)
+    return tenant_id, year, semester, term
+
+
+async def get_timetable_academic_calendar_page(
+    scope: AccessScope,
+    user: User,
+    *,
+    pagination: Pagination,
+) -> TimetableAcademicCalendarPageRead:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    tenant_id, year, semester, term = await _calendar_context(scope, user)
+    profile = await ensure_student_profile(scope, user)
+    all_rows = await collect_student_calendar_rows(
+        tenant_id,
+        year_label=year,
+        semester_label=semester,
+        programme_code=profile.programme_code,
+    )
+    today = utcnow().date()
+    filtered = key_date_rows(all_rows, term=term, today=today)
+    total = len(filtered)
+    limit = min(max(pagination.limit, 1), 50) or _CALENDAR_PAGE_SIZE
+    offset = max(pagination.offset, 0)
+    page_rows = filtered[offset : offset + limit]
+    shown_end = min(offset + len(page_rows), total) if total else 0
+    list_footer = f"{shown_end} of {total}" if total else "0 of 0"
+
+    rows: list[TimetableCalendarKeyDateRowRead] = []
+    for row in page_rows:
+        type_label, type_tone = category_for_key_dates(row.type_code)
+        rows.append(
+            TimetableCalendarKeyDateRowRead(
+                event_id=row.event_id,
+                event_name=row.title,
+                start_label=_format_student_date(row.start),
+                end_label=_format_student_date(row.end) if row.end else "—",
+                type_label=type_label,
+                type_tone=type_tone,
+            )
+        )
+
+    subtitle = f"AY {year} · {semester} semester"
+    return TimetableAcademicCalendarPageRead(
+        page_subtitle=subtitle,
+        academic_year_label=year,
+        semester_label=semester,
+        rows=rows,
+        list_footer=list_footer,
+        total=total,
+        download_available=total > 0,
+        has_more=offset + limit < total,
+    )
+
+
+async def get_timetable_holiday_event_calendar_page(
+    scope: AccessScope,
+    user: User,
+    *,
+    pagination: Pagination,
+) -> TimetableHolidayEventCalendarPageRead:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    tenant_id, year, semester, _ = await _calendar_context(scope, user)
+    profile = await ensure_student_profile(scope, user)
+    all_rows = await collect_student_calendar_rows(
+        tenant_id,
+        year_label=year,
+        semester_label=semester,
+        programme_code=profile.programme_code,
+    )
+    today = utcnow().date()
+    filtered = holiday_event_rows(all_rows, today=today)
+    total = len(filtered)
+    limit = min(max(pagination.limit, 1), 50) or _CALENDAR_PAGE_SIZE
+    offset = max(pagination.offset, 0)
+    page_rows = filtered[offset : offset + limit]
+    shown_end = min(offset + len(page_rows), total) if total else 0
+    list_footer = f"{shown_end} of {total}" if total else "0 of 0"
+
+    rows: list[TimetableHolidayEventRowRead] = []
+    for row in page_rows:
+        type_label, type_tone = category_for_holiday_view(row.type_code)
+        if row.end and row.end != row.start:
+            date_label = f"{_format_short_date(row.start)} – {_format_short_date(row.end)}"
+        else:
+            date_label = _format_short_date(row.start)
+        rows.append(
+            TimetableHolidayEventRowRead(
+                event_id=row.event_id,
+                date_label=date_label,
+                name=row.title,
+                type_label=type_label,
+                type_tone=type_tone,
+            )
+        )
+
+    return TimetableHolidayEventCalendarPageRead(
+        rows=rows,
+        list_footer=list_footer,
+        total=total,
+        has_more=offset + limit < total,
+    )
+
+
+async def export_academic_calendar_key_dates(scope: AccessScope, user: User) -> TimetableCalendarExportRead:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    tenant_id, year, semester, term = await _calendar_context(scope, user)
+    profile = await ensure_student_profile(scope, user)
+    all_rows = await collect_student_calendar_rows(
+        tenant_id,
+        year_label=year,
+        semester_label=semester,
+        programme_code=profile.programme_code,
+    )
+    today = utcnow().date()
+    filtered = key_date_rows(all_rows, term=term, today=today)
+    if not filtered:
+        raise AppError(code="NOT_FOUND", message="No calendar dates to export", status_code=404)
+    safe_year = year.replace(" ", "-")
+    filename = f"academic-calendar-{safe_year}-{semester}.csv"
+    return TimetableCalendarExportRead(
+        filename=filename,
+        csv_content=export_csv(filtered, kind="key_dates"),
+    )
+
+
+_CHANGES_PAGE_SIZE = 5
+_MAX_ACK_IDS = 500
+
+
+async def get_timetable_change_notifications_page(
+    scope: AccessScope,
+    user: User,
+    *,
+    pagination: Pagination,
+) -> TimetableChangeNotificationsPageRead:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    tenant_id = require_student_scope(scope)
+    year, semester = await _term(tenant_id)
+    sections = await student_section_keys(tenant_id, user.id, year=year, semester=semester)
+    course_codes = {code for _, code, _ in sections}
+    limit_fetch = max(pagination.limit, _CHANGES_PAGE_SIZE, 50)
+    logs = await student_timetable_change_logs(
+        tenant_id, user.id, year=year, semester=semester, limit=limit_fetch
+    )
+    course_names = await roster_subject_labels(tenant_id, user.id, year=year, semester=semester)
+    prefs = await _timetable_prefs(tenant_id, user.id)
+    ack = set(prefs.acknowledged_change_ids)
+
+    built: list[TimetableChangeNotificationRowRead] = []
+    for log in logs:
+        notif_id = str(log.id)
+        unread = notif_id not in ack
+        built.append(
+            TimetableChangeNotificationRowRead(
+                notification_id=notif_id,
+                when_label=format_when_label(log.effective_at),
+                change_summary=log.summary,
+                subject_label=subject_label_for_change(
+                    log, course_names=course_names, course_codes=course_codes
+                ),
+                status_label="New" if unread else "Seen",
+                status_tone="warning" if unread else "muted",
+                is_unread=unread,
+            )
+        )
+
+    total = len(built)
+    unread_count = sum(1 for row in built if row.is_unread)
+    page_limit = min(max(pagination.limit, 1), 50) or _CHANGES_PAGE_SIZE
+    offset = max(pagination.offset, 0)
+    page_rows = built[offset : offset + page_limit]
+    shown_end = min(offset + len(page_rows), total) if total else 0
+    if total and offset == 0 and shown_end >= total:
+        list_footer = f"{total} recent"
+    elif total:
+        list_footer = f"{shown_end} of {total}"
+    else:
+        list_footer = "0 recent"
+
+    return TimetableChangeNotificationsPageRead(
+        rows=page_rows,
+        list_footer=list_footer,
+        total=total,
+        unread_count=unread_count,
+        mark_all_read_available=unread_count > 0,
+        has_more=offset + page_limit < total,
+    )
+
+
+async def mark_all_timetable_change_notifications_read(scope: AccessScope, user: User) -> dict:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    tenant_id = require_student_scope(scope)
+    year, semester = await _term(tenant_id)
+    logs = await student_timetable_change_logs(
+        tenant_id, user.id, year=year, semester=semester, limit=200
+    )
+    prefs = await _timetable_prefs(tenant_id, user.id)
+    ack = set(prefs.acknowledged_change_ids)
+    for log in logs:
+        ack.add(str(log.id))
+    prefs.acknowledged_change_ids = list(ack)[-_MAX_ACK_IDS:]
+    prefs.updated_at = utcnow()
+    await prefs.save()
+    return {"updated": len(logs), "acknowledged_total": len(prefs.acknowledged_change_ids)}
+
+
+def _cancelled_status_tone(status: str) -> tuple[str, str]:
+    if status == "cancelled":
+        return "Cancelled", "warning"
+    if status == "rescheduled":
+        return "Rescheduled", "info"
+    return status.replace("_", " ").title(), "muted"
+
+
+async def get_timetable_cancelled_sessions_page(
+    scope: AccessScope,
+    user: User,
+) -> TimetableCancelledSessionsPageRead:
+    authorize(scope, Permission.STUDENT_TIMETABLE_READ)
+    sessions = await list_cancelled_rescheduled_sessions(scope, user)
+    tenant_id = require_student_scope(scope)
+    year, semester = await _term(tenant_id)
+    course_names = await roster_subject_labels(tenant_id, user.id, year=year, semester=semester)
+
+    rows: list[TimetableCancelledSessionRowRead] = []
+    for session in sessions:
+        status_label, status_tone = _cancelled_status_tone(session.status)
+        place = session.room or session.laboratory or "—"
+        detail = session.topic or place
+        if session.topic and place != "—":
+            detail = f"{session.topic} · {place}"
+        rows.append(
+            TimetableCancelledSessionRowRead(
+                session_id=session.id,
+                when_label=format_when_label(session.scheduled_start),
+                course_code=session.course_code,
+                subject_label=course_names.get(session.course_code, session.course_code),
+                status_label=status_label,
+                status_tone=status_tone,
+                detail_label=detail,
+            )
+        )
+
+    total = len(rows)
+    footer = f"{total} session{'s' if total != 1 else ''}"
+    return TimetableCancelledSessionsPageRead(
+        rows=rows,
+        list_footer=footer,
+        total=total,
     )

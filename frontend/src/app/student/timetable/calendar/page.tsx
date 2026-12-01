@@ -1,5 +1,5 @@
-import { StudentScreen } from "@/features/student/components/student-screen";
+import { TimetableCalendarScreen } from "@/features/student/components/screens/timetable-calendar-screen";
 
 export default function Page() {
-  return <StudentScreen slug="academic-calendar" />;
+  return <TimetableCalendarScreen />;
 }

@@ -15,12 +15,8 @@ export const studentSt05Tabs: CollegeAdminTab[] = [
   {
     label: "Calendar",
     href: "/student/timetable/calendar",
-    figmaFrame: "ST 05",
-  },
-  {
-    label: "Examinations",
-    href: "/student/timetable/examinations",
-    figmaFrame: "ST 05",
+    figmaFrame: "164:16491",
+    activePrefixes: ["/student/timetable/calendar", "/student/timetable/deadlines"],
   },
   {
     label: "Changes",
@@ -30,7 +26,7 @@ export const studentSt05Tabs: CollegeAdminTab[] = [
       "/student/timetable/notifications",
       "/student/timetable/cancelled-sessions",
     ],
-    figmaFrame: "ST 05",
+    figmaFrame: "164:17103",
   },
 ];
 

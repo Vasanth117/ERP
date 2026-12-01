@@ -1,10 +1,16 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import {
   fetchAcademicCalendar,
   fetchCalendarDeadlines,
+  fetchTimetableAcademicCalendarExport,
+  fetchTimetableAcademicCalendarPage,
+  fetchTimetableCancelledSessionsPage,
+  fetchTimetableChangeNotificationsPage,
+  fetchTimetableHolidayCalendarPage,
+  markAllTimetableChangesRead,
   fetchCancelledSessions,
   fetchDailyTimetable,
   fetchExaminationSchedule,
@@ -117,6 +123,59 @@ export function useAcademicCalendar() {
   return useQuery({
     queryKey: studentQueryKeys.academicCalendar(),
     queryFn: () => fetchAcademicCalendar(),
+  });
+}
+
+export function useTimetableAcademicCalendarPage(
+  limit: number,
+  options: TimetablePageQueryOptions = {},
+) {
+  return useQuery({
+    queryKey: studentQueryKeys.timetableAcademicCalendarPage(limit),
+    queryFn: () => fetchTimetableAcademicCalendarPage(limit),
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useTimetableHolidayCalendarPage(
+  limit: number,
+  options: TimetablePageQueryOptions = {},
+) {
+  return useQuery({
+    queryKey: studentQueryKeys.timetableHolidayCalendarPage(limit),
+    queryFn: () => fetchTimetableHolidayCalendarPage(limit),
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useExportAcademicCalendar() {
+  return useMutation({
+    mutationFn: () => fetchTimetableAcademicCalendarExport(),
+  });
+}
+
+export function useTimetableChangeNotificationsPage(
+  limit: number,
+  options: TimetablePageQueryOptions = {},
+) {
+  return useQuery({
+    queryKey: studentQueryKeys.timetableChangeNotificationsPage(limit),
+    queryFn: () => fetchTimetableChangeNotificationsPage(limit),
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useTimetableCancelledSessionsPage(options: TimetablePageQueryOptions = {}) {
+  return useQuery({
+    queryKey: studentQueryKeys.timetableCancelledSessionsPage(),
+    queryFn: () => fetchTimetableCancelledSessionsPage(),
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useMarkAllTimetableChangesRead() {
+  return useMutation({
+    mutationFn: () => markAllTimetableChangesRead(),
   });
 }
 

@@ -1,5 +1,5 @@
-import { StudentScreen } from "@/features/student/components/student-screen";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <StudentScreen slug="timetable-notifications" />;
+  redirect("/student/timetable/changes?view=notifications");
 }

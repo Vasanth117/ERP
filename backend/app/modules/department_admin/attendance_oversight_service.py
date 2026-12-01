@@ -531,6 +531,11 @@ async def review_correction_request(
             central_department_id=central_id,
             metadata={"decision": decision.value, "requires_college_approval": True},
         )
+        from app.modules.students.integrations.student_discrepancy_integration import (
+            sync_student_discrepancy_from_correction,
+        )
+
+        await sync_student_discrepancy_from_correction(doc)
         return await get_correction_request(scope, user, request_id)
     session = await AttendanceSession.get(doc.session_id)
     if session is None or session.tenant_id != tenant_id:
@@ -576,4 +581,9 @@ async def review_correction_request(
         central_department_id=central_id,
         metadata={"decision": decision.value, "applied": applied, "department_id": str(central_id)},
     )
+    from app.modules.students.integrations.student_discrepancy_integration import (
+        sync_student_discrepancy_from_correction,
+    )
+
+    await sync_student_discrepancy_from_correction(doc)
     return await get_correction_request(scope, user, request_id)

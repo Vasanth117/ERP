@@ -13,7 +13,9 @@ from app.core.exceptions import AppError
 from app.core.redis import close_redis, connect_redis
 from app.core.security import hash_password
 from app.modules.academics.curriculum_models import EnrollmentRosterEntry
+from app.modules.academics.enums import SessionType
 from app.modules.academics.models import AcademicYearContext, TimetableEntry
+from app.modules.students.integrations.timetable_reader import timetable_entries_for_student
 from app.modules.attendance.enums import AttendanceMarkStatus, AttendanceSessionStatus
 from app.modules.attendance.models import AttendancePolicyReference, AttendanceRecord, AttendanceSession
 from app.modules.auth.models import User
@@ -172,6 +174,62 @@ async def test_timetable_daily_and_weekly_page_dtos(db_ready) -> None:
 
 
 @pytest.mark.anyio
+async def test_timetable_dedupes_republished_slots(db_ready) -> None:
+    tenant, user, _ = await _seed(uuid4().hex[:8])
+    await _seed_timetable_attendance(tenant, user)
+    newer = await TimetableEntry.find_one({"tenant_id": tenant.id, "course_code": "CSE101"})
+    assert newer is not None
+    duplicate = TimetableEntry(
+        tenant_id=tenant.id,
+        faculty_user_id=newer.faculty_user_id,
+        academic_year_label="2025-26",
+        semester_label="ODD",
+        day_of_week=0,
+        start_time=time(9, 0),
+        end_time=time(10, 0),
+        course_code="CSE101",
+        course_name="Programming (revised)",
+        section="A",
+        room="LH-2",
+        updated_at=datetime.now(timezone.utc),
+    )
+    await duplicate.insert()
+    rows = await timetable_entries_for_student(
+        tenant.id, user.id, year="2025-26", semester="Odd", day_of_week=0
+    )
+    matching = [r for r in rows if r.start_time == newer.start_time and r.course_code == "CSE101"]
+    assert len(matching) == 1
+    assert matching[0].course_name == "Programming (revised)"
+
+
+@pytest.mark.anyio
+async def test_timetable_laboratory_includes_lab_field_sessions(db_ready) -> None:
+    tenant, user, scope = await _seed(uuid4().hex[:8])
+    await _seed_timetable_attendance(tenant, user)
+    await TimetableEntry(
+        tenant_id=tenant.id,
+        faculty_user_id=user.id,
+        academic_year_label="2025-26",
+        semester_label="Odd",
+        day_of_week=0,
+        start_time=time(14, 0),
+        end_time=time(16, 0),
+        course_code="CSE101",
+        course_name="Programming Lab",
+        section="A",
+        session_type=SessionType.LECTURE,
+        laboratory="Lab-2",
+    ).insert()
+    from app.modules.students.timetable_service import get_timetable_laboratory_page
+
+    anchor = date.today()
+    while anchor.weekday() != 0:
+        anchor -= timedelta(days=1)
+    lab_page = await get_timetable_laboratory_page(scope, user, anchor_date=anchor)
+    assert any(r.room_label == "Lab-2" for r in lab_page.timeline_rows)
+
+
+@pytest.mark.anyio
 async def test_timetable_session_detail_from_database(db_ready) -> None:
     tenant, user, scope = await _seed(uuid4().hex[:8])
     await _seed_timetable_attendance(tenant, user)
@@ -201,6 +259,11 @@ async def test_attendance_summary_and_discrepancy(db_ready) -> None:
         DiscrepancyRequestCreate(session_id=str(session.id), claimed_status=AttendanceMarkStatus.PRESENT, reason="I was present in class today"),
     )
     assert req.status.value == "pending"
+    from app.modules.attendance.models import AttendanceCorrectionRequest
+
+    correction = await AttendanceCorrectionRequest.find_one({"tenant_id": tenant.id, "student_user_id": user.id})
+    assert correction is not None
+    assert correction.session_id == session.id
 
 
 @pytest.mark.anyio

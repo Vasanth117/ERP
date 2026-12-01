@@ -1,5 +1,5 @@
-import { StudentScreen } from "@/features/student/components/student-screen";
+import { AttendanceSubjectsScreen } from "@/features/student/components/screens/attendance-subjects-screen";
 
 export default function Page() {
-  return <StudentScreen slug="attendance-subjects" />;
+  return <AttendanceSubjectsScreen />;
 }

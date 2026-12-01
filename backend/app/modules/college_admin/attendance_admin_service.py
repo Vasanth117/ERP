@@ -301,6 +301,11 @@ async def decide_correction(scope: AccessScope, payload: CorrectionDecision) -> 
         tenant_id=tenant_id,
         metadata={"decision": payload.decision.value, "applied": applied},
     )
+    from app.modules.students.integrations.student_discrepancy_integration import (
+        sync_student_discrepancy_from_correction,
+    )
+
+    await sync_student_discrepancy_from_correction(request)
     return {"request_id": str(request_id), "decision": payload.decision.value, "applied_to_record": applied}
 
 
