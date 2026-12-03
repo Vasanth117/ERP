@@ -10,6 +10,8 @@ export type CollegeAdminSectionNavItem = {
   label: string;
   active: boolean;
   href?: string;
+  /** Backend `icon_key`; falls back to `key` when omitted. */
+  iconKey?: string;
 };
 
 function itemClassName(active: boolean) {
@@ -25,7 +27,7 @@ function NavItemContent({ item }: { item: CollegeAdminSectionNavItem }) {
   return (
     <>
       <CollegeAdminSectionNavIcon
-        navKey={item.key}
+        navKey={item.iconKey ?? item.key}
         className={cn("size-4", item.active ? "text-[#245dd8]" : "text-[#9ca3af]")}
       />
       <span>{item.label}</span>

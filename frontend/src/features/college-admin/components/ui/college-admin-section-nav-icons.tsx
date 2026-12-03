@@ -25,6 +25,15 @@ import { UsersIcon } from "@/components/icons/erp/generated/users";
 import { CircleIcon } from "@/components/icons/erp/generated/circle";
 import { DatabaseIcon } from "@/components/icons/erp/generated/database";
 import { MailIcon } from "@/components/icons/erp/generated/mail";
+import { MegaphoneIcon } from "@/components/icons/erp/generated/megaphone";
+import { FileTextIcon } from "@/components/icons/erp/generated/file-text";
+import { MessageSquareIcon } from "@/components/icons/erp/generated/message-square";
+import { SmartphoneIcon } from "@/components/icons/erp/generated/smartphone";
+import { PhoneIcon } from "@/components/icons/erp/generated/phone";
+import { HistoryIcon } from "@/components/icons/erp/generated/history";
+import { InfoIcon } from "@/components/icons/erp/generated/info";
+import { UserRoundIcon } from "@/components/icons/erp/generated/user-round";
+import { ActivityIcon } from "@/components/icons/erp/generated/activity";
 
 type NavIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -124,6 +133,20 @@ const SECTION_NAV_ICONS: Record<string, NavIcon> = {
   custom: FilePenLineIcon,
   scheduled: CalendarDaysIcon,
   exports: DatabaseIcon,
+  /** Communication administration (CA 14) pill sub-nav */
+  announcements: MegaphoneIcon,
+  create: FilePenLineIcon,
+  parents: UserRoundIcon,
+  email: MailIcon,
+  mail: MailIcon,
+  sms: SmartphoneIcon,
+  phone: PhoneIcon,
+  whatsapp: MessageSquareIcon,
+  templates: FileTextIcon,
+  delivery: ActivityIcon,
+  history: HistoryIcon,
+  info: InfoIcon,
+  send: SendIcon,
 };
 
 function resolveNavIcon(navKey: string): NavIcon {
