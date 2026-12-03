@@ -17,7 +17,8 @@ export function CommunicationSectionSubNavBar() {
     <CollegeAdminSectionNav
       className="mb-0"
       items={data.items.map((item) => ({
-        key: item.icon_key || item.key,
+        key: item.key,
+        iconKey: item.icon_key,
         label: item.label,
         href: item.href,
         active: item.active,

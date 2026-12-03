@@ -29,6 +29,10 @@ import { LibraryBigIcon } from "@/components/icons/erp/generated/library-big";
 import { LifeBuoyIcon } from "@/components/icons/erp/generated/life-buoy";
 import { MegaphoneIcon } from "@/components/icons/erp/generated/megaphone";
 import { MessageSquareIcon } from "@/components/icons/erp/generated/message-square";
+import { MailIcon } from "@/components/icons/erp/generated/mail";
+import { PhoneIcon } from "@/components/icons/erp/generated/phone";
+import { SendIcon } from "@/components/icons/erp/generated/send";
+import { InfoIcon } from "@/components/icons/erp/generated/info";
 import { MonitorPlayIcon } from "@/components/icons/erp/generated/monitor-play";
 import { NetworkIcon } from "@/components/icons/erp/generated/network";
 import { PanelsTopLeftIcon } from "@/components/icons/erp/generated/panels-top-left";
@@ -106,6 +110,10 @@ const ERP_ICON_COMPONENTS: Partial<Record<ErpIconName, ErpIconComponent>> = {
   wallet: WalletIcon,
   "library-big": LibraryBigIcon,
   "message-square": MessageSquareIcon,
+  mail: MailIcon,
+  phone: PhoneIcon,
+  send: SendIcon,
+  info: InfoIcon,
   "chart-bar": ChartBarIcon,
   "square-check": SquareCheckIcon,
   shield: ShieldIcon,
